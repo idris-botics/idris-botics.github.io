@@ -23,6 +23,10 @@ const walk = (v, path) => {
   }
 }
 walk(hints, 'jokes')
+// sudo.json (the console's lines, the robot narrator): the same rule, and it must say it is a draft whose Japanese needs a native reader
+const sudo = JSON.parse(readFileSync('src/content/jokes/sudo.json', 'utf8'))
+walk(sudo, 'sudo')
+if (sudo.draft !== true || sudo.jaReview !== 'needs-native-review') { console.error('sudo.json must carry "draft": true and "jaReview": "needs-native-review"'); missing++ }
 if (missing) process.exit(1)
 console.log(`${total - bad}/${total} caption slots reviewed`)
 if (bad && process.env.CHECK_STRICT === '1') process.exit(1)

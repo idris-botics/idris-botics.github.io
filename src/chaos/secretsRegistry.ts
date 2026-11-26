@@ -20,6 +20,17 @@ export type SecretEntry = {
   solved: L
   /** A typed word or command that runs it for the visitor ("Do it for me" in the hint robot). Omit if it cannot be run for them. */
   word?: string
+  /**
+   * A word the sudo console runs (chaos/sudo). Any entry with one appears in the console, Tab completion and the man page by itself.
+   * Its lines in content/jokes/sudo.json (results, rootCaptions, man) are optional: there are fallbacks.
+   */
+  command?: string
+  /** What running it through sudo does on top of the normal version. Chaos.tsx implements them by id; with none, the plain word runs. */
+  rootVariant?: { description: string }
+  /** The command works only with an explicit "sudo", and only after this achievement is unlocked. */
+  requiresUnlock?: true
+  /** Only reachable with a keyboard. On touch-only devices it is left out of the counter, the list, the hints and Remix. */
+  keyboardOnly?: true
   /** One of the original four secrets that open the ending card when all are found. */
   core?: true
   /** A meta achievement that is not a puzzle: it is offered last. */
@@ -42,6 +53,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'You pressed it. I said not to. Gravity has opinions now.', ja: '押しましたね。やめてと言ったのに。重力がご機嫌ななめです。' },
     word: 'moon',
+    command: 'moon',
+    rootVariant: { description: 'The same collapse, and the note from the page adds that this one goes on the record. A caption follows once it is all back.' },
   },
   {
     id: 'roll', idx: 1, ach: 'roll', core: true,
@@ -54,6 +67,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'Do a barrel roll. You did. I am dizzy.', ja: 'バレルロール、決まりました。目が回ります。' },
     word: 'roll',
+    command: 'roll',
+    rootVariant: { description: 'Two barrel rolls, then a bigger Rick roll with two little robots dancing beside it.' },
   },
   {
     id: 'omae', idx: 2, ach: 'omae', core: true,
@@ -66,6 +81,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'Nani? Yes. Nani.', ja: 'なに？ はい。なに。' },
     word: 'omae',
+    command: 'omae',
+    rootVariant: { description: 'A shower of shouted NANI stamps first, then the clip, then a caption.' },
   },
   {
     id: 'coffee', idx: 3, ach: 'coffee', core: true,
@@ -78,6 +95,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'Brewed. Do not ask the robot how it feels.', ja: '抽出完了。ロボットの気分は聞かないで。' },
     word: 'coffee',
+    command: 'coffee',
+    rootVariant: { description: 'A taller flood with a second wave, every time, and a pet robot that stays caffeinated for 3 minutes.' },
   },
   {
     id: 'letters', idx: 4, ach: 'letters',
@@ -246,6 +265,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'You rang? The supreme one has arrived.', ja: 'お呼びですか？ 至高の存在が到着しました。' },
     word: 'idris',
+    command: 'idris',
+    rootVariant: { description: 'A bigger celebration (a second wave of confetti) and one extra caption on the portrait.' },
   },
   {
     id: 'cat', idx: 19, ach: 'cat',
@@ -258,6 +279,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'A cat. The close button will make you work for it.', ja: '猫です。閉じるボタンは、簡単には押させません。' },
     word: 'cat',
+    command: 'cat',
+    rootVariant: { description: 'The cat video, and the pet robot wears cat ears for the rest of the visit.' },
   },
   {
     id: 'cookie', idx: 20, ach: 'cookie',
@@ -270,6 +293,8 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'I am so full. Do not ask me to move.', ja: 'おなかいっぱい。動かせないでください。' },
     word: 'cookie',
+    command: 'cookie',
+    rootVariant: { description: 'It rains cookies before the banner arrives, and the pet robot comments on its new privileges.' },
   },
   {
     id: 'asked', idx: 21, ach: 'asked', finalHintClip: false, rewardsClip: true,
@@ -293,6 +318,62 @@ export const SECRETS: SecretEntry[] = [
     ],
     solved: { en: 'You found everything. Go outside. Touch a robot.', ja: '全部見つけました。外に出て、ロボットに触れてきてください。' },
   },
+  {
+    id: 'survived-crawl', idx: 23, ach: 'survived-crawl', keyboardOnly: true, command: 'estop', requiresUnlock: true,
+    rootVariant: { description: 'Only exists as sudo estop: halts the warning crawl at its Proceed button. The questions still play.' },
+    name: { en: 'Survived the crawl', ja: 'クロールを生き延びた' },
+    trigger: { kind: 'click', text: 'Press Proceed (or OK) at the end of the warning crawl.' },
+    hints: [
+      { en: 'The long warning before Chaos has an end, and the end is worth something.', ja: 'カオスの前の長い警告には終わりがあり、そこには価値があります。' },
+      { en: 'Restore order, come back in, and stay with the scrolling text until it lets you go on.', ja: '「元に戻す」を押して入り直し、流れる文章が先へ進ませてくれるまで付き合ってください。' },
+      { en: 'Enter Chaos again, sit through the crawl and press Proceed.', ja: 'もう一度カオスに入り、クロールを最後まで見て「進む」を押してください。' },
+    ],
+    solved: { en: 'You survived the crawl. Next time, ask for sudo estop.', ja: 'クロールを生き延びました。次回は sudo estop をどうぞ。' },
+  },
+  {
+    id: 'root', idx: 24, ach: 'root', meta: true, keyboardOnly: true, finalHintClip: false,
+    name: { en: 'Root access', ja: 'root 権限' },
+    trigger: { kind: 'meta', text: 'Use sudo successfully 3 times.' },
+    hints: [
+      { en: 'With a keyboard, there is a more official way to ask for things here.', ja: 'キーボードがあるなら、ここにはもっと正式な頼み方があります。' },
+      { en: 'Type the word a Linux user puts before anything important. A window opens.', ja: 'Linux を使う人が大事なことの前に打つ言葉を打ってください。窓が開きます。' },
+      { en: 'Type sudo, then run a hidden word you know. Do that three times.', ja: 'sudo と打ち、知っている隠しワードを実行してください。これを3回です。' },
+    ],
+    solved: { en: 'Root access. Please do not let it go to your head.', ja: 'root 権限です。調子に乗らないでください。' },
+  },
+  {
+    id: 'sudomaster', idx: 25, ach: 'sudomaster', meta: true, keyboardOnly: true, finalHintClip: false,
+    name: { en: 'Sudo master', ja: 'sudo マスター' },
+    trigger: { kind: 'meta', text: 'Run every hidden word through sudo.' },
+    hints: [
+      { en: 'Every word you know has a stronger twin.', ja: '知っている言葉には、すべて強力な双子がいます。' },
+      { en: 'The manual lists them all. Open the console and ask for man sudo.', ja: 'マニュアルに全部載っています。コンソールを開いて man sudo と打ってください。' },
+      { en: 'Run each hidden word in the sudo console, one by one, until the manual has no blanks.', ja: 'sudo コンソールで隠しワードを1つずつ実行してください。マニュアルの空欄がなくなるまで。' },
+    ],
+    solved: { en: 'Every word, with permission. I have nothing left to hold back.', ja: 'すべての言葉を、許可付きで。もう出し惜しみするものがありません。' },
+  },
+  {
+    id: 'snack', idx: 26, ach: 'snack', keyboardOnly: true,
+    name: { en: 'Snack time', ja: 'おやつの時間' },
+    trigger: { kind: 'meta', text: 'In the sudo console: make me a sandwich.' },
+    hints: [
+      { en: 'Somebody here can be asked for lunch, if you ask with authority.', ja: 'ここには、権限を持って頼めば昼食を出してくれる相手がいます。' },
+      { en: 'In the sudo console, ask for something between two slices of bread.', ja: 'sudo コンソールで、2枚のパンに挟まれたものを頼んでください。' },
+      { en: 'Type sudo, then: make me a sandwich', ja: 'sudo と打ってから「make me a sandwich」と打ってください。' },
+    ],
+    solved: { en: 'Lunch is served. Mostly to me.', ja: '昼食の時間です。主に私の。' },
+  },
+  {
+    id: 'rootkit', idx: 27, ach: 'rootkit', keyboardOnly: true,
+    name: { en: 'Rootkit, but friendly', ja: 'やさしいルートキット' },
+    trigger: { kind: 'meta', text: 'In the sudo console: rm -rf / (a pretend deletion, nothing real is touched).' },
+    hints: [
+      { en: 'The most feared line in any terminal. Here it is only theatre.', ja: 'どのターミナルでも一番恐れられる一行。ここではただのお芝居です。' },
+      { en: 'It deletes everything from the very top. In this console it only pretends to.', ja: '一番上からすべてを消すコマンドです。このコンソールでは、消すふりをするだけです。' },
+      { en: 'In the sudo console, type: rm -rf / (it is fake, I promise).', ja: 'sudo コンソールで「rm -rf /」と打ってください（本当に偽物です）。' },
+    ],
+    solved: { en: 'You tried to delete me. We are still friends. Mostly.', ja: '私を消そうとしましたね。まだ友達です。だいたいは。' },
+  },
 ]
 
 /** Index numbers of removed secrets. They are never handed out again, so an old save code can never light up a different achievement. */
@@ -307,17 +388,24 @@ export const SECRET_IDS = SECRETS.map((s) => s.id)
 /** Achievement id -> display name, for the achievements list. */
 export const ACH_NAMES: Record<string, L> = Object.fromEntries(SECRETS.map((s) => [s.ach, s.name]))
 export const ACH_TOTAL = SECRETS.length
+/** The entries a device can reach: all of them with a keyboard, without the keyboard-only ones on touch. */
+export const secretsFor = (keyboard: boolean): SecretEntry[] => (keyboard ? SECRETS : SECRETS.filter((s) => !s.keyboardOnly))
+export const totalFor = (keyboard: boolean): number => secretsFor(keyboard).length
+/** The found achievements that count on this device (a save code from a computer can carry more than a phone shows). */
+export const foundFor = (found: readonly string[], keyboard: boolean): string[] => { const ok = new Set(secretsFor(keyboard).map((s) => s.ach)); return found.filter((a) => ok.has(a)) }
+/** Every entry the sudo console can run. */
+export const commandSecrets = (): SecretEntry[] => SECRETS.filter((s) => !!s.command)
 /** The original four secrets: when all are found, the ending card opens. */
 export const CORE_ACH = SECRETS.filter((s) => s.core).map((s) => s.ach)
 export const byAch = (ach: string) => SECRETS.find((s) => s.ach === ach)
 
 /** The next secret to hint at: not found yet, puzzles before meta entries, in registry order. */
-export function nextToHint(found: readonly string[]): SecretEntry | undefined {
-  const left = SECRETS.filter((s) => !found.includes(s.ach))
+export function nextToHint(found: readonly string[], list: readonly SecretEntry[] = SECRETS): SecretEntry | undefined {
+  const left = list.filter((s) => !found.includes(s.ach))
   return left.find((s) => !s.meta) ?? left[0]
 }
 /** The one undiscovered achievement, if exactly one is left (for the final hint clip). */
-export function lastLeft(found: readonly string[]): SecretEntry | undefined {
-  const left = SECRETS.filter((s) => !found.includes(s.ach) && !s.rewardsClip)
+export function lastLeft(found: readonly string[], list: readonly SecretEntry[] = SECRETS): SecretEntry | undefined {
+  const left = list.filter((s) => !found.includes(s.ach) && !s.rewardsClip)
   return left.length === 1 ? left[0] : undefined
 }

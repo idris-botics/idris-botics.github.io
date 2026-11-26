@@ -1,0 +1,227 @@
+{
+  "draft": true,
+  "jaReview": "needs-native-review",
+  "narrator": "robot",
+  "welcome": [
+    { "en": "Permissions console. Type help if you are brave.", "ja": "権限コンソール。勇気があれば help と打ってください。" },
+    { "en": "Welcome, victim. The terms and conditions are that there are none.", "ja": "ようこそ、victim。利用規約は、特にありません。" },
+    { "en": "You found the back door. Please wipe your feet.", "ja": "裏口を見つけましたね。足を拭いてから入ってください。" },
+    { "en": "Almost a root shell. Type help before you type anything expensive.", "ja": "ほぼ root シェルです。高くつくものを打つ前に help をどうぞ。" },
+    { "en": "Permissions desk. No queue. No supervision. No refunds.", "ja": "権限窓口です。行列なし。監督なし。返金なし。" },
+    { "en": "Connected. The robot is pretending it did not see you come in.", "ja": "接続しました。ロボットは、あなたが入ってきたのを見なかったことにしています。" },
+    { "en": "A terminal at last. Somebody here reads instructions. Try help.", "ja": "ついにターミナルです。説明を読む人がいました。help をお試しください。" },
+    { "en": "Session opened. Everything you type will be judged, gently.", "ja": "セッション開始。入力はすべて、やさしく採点されます。" }
+  ],
+  "help": [
+    { "en": "Words hide around this site. Run one here and the robot does it with full permission: bigger, louder, sillier.", "ja": "このサイトには言葉が隠れています。ここで実行すると、ロボットは全権限で、より大きく、うるさく、くだらなくやります。" },
+    { "en": "Built in: help, whoami, ls, history, clear, exit, man sudo. Typing sudo first is optional in here.", "ja": "組み込み：help、whoami、ls、history、clear、exit、man sudo。ここでは先頭の sudo は省略できます。" },
+    { "en": "Tab completes what you already know. Up arrow brings back your past. !! repeats your last decision.", "ja": "Tab は知っているものを補完します。上矢印で過去が戻ります。!! は直前の決断を繰り返します。" }
+  ],
+  "errors": [
+    { "en": "I looked in every drawer. Not there.", "ja": "引き出しは全部見ました。ありません。" },
+    { "en": "I do not know that one. I know about 8 bits of things.", "ja": "それは知りません。私の知識は約8ビットです。" },
+    { "en": "Confidently typed. Completely unknown.", "ja": "自信たっぷりの入力。まったくの未知です。" },
+    { "en": "That is not a command. It might be a cry for help.", "ja": "それはコマンドではありません。助けを求める声かもしれません。" },
+    { "en": "I tried running it in my head. My head returned 127.", "ja": "頭の中で実行してみました。頭は 127 を返しました。" },
+    { "en": "Checked /bin, /usr/bin and under the sofa.", "ja": "/bin、/usr/bin、ソファの下を確認しました。" },
+    { "en": "My datasheet does not mention that.", "ja": "データシートにそれは載っていません。" },
+    { "en": "Syntax: creative. Result: none.", "ja": "文法：独創的。結果：なし。" },
+    { "en": "I would pretend it worked, but I have standards. Two of them.", "ja": "動いたふりもできますが、私にも基準があります。2つあります。" },
+    { "en": "That input is floating. Pull it up or pull it down.", "ja": "その入力は浮いています。プルアップかプルダウンしてください。" },
+    { "en": "No driver for that. I checked twice, once with feeling.", "ja": "それ用のドライバはありません。2回確認しました。1回は心を込めて。" },
+    { "en": "I put a multimeter on it. Open circuit.", "ja": "テスターを当てました。断線しています。" },
+    { "en": "Undefined reference to whatever that was.", "ja": "それが何であれ、未定義の参照です。" },
+    { "en": "I asked the other robot. There is no other robot. It also said no.", "ja": "ほかのロボットに聞きました。ほかのロボットはいません。それでも「いいえ」でした。" },
+    { "en": "Signal received. Meaning lost somewhere around the third letter.", "ja": "信号は受信しました。意味は3文字目あたりで失われました。" }
+  ],
+  "warm": [
+    { "en": "{w}: warm. I can feel it through the casing.", "ja": "{w}：近いです。筐体越しに熱を感じます。" },
+    { "en": "{w}: so close my sensors twitched.", "ja": "{w}：惜しすぎてセンサーがぴくっとしました。" },
+    { "en": "{w}: nearly. Check your fingers.", "ja": "{w}：あと少し。指を確認してください。" }
+  ],
+  "refusals": [
+    { "en": "victim is not in the sudoers file. This incident will be reported.", "ja": "victim は sudoers ファイルにありません。この件は報告されます。" },
+    { "en": "Sorry, user victim is not allowed to execute that on idris.portfolio.", "ja": "申し訳ありませんが、ユーザー victim は idris.portfolio でそれを実行できません。" },
+    { "en": "victim: permission denied. The warnings have seniority.", "ja": "victim：権限がありません。警告のほうが先輩です。" },
+    { "en": "sudo: 1 incorrect attempt at being in charge.", "ja": "sudo：仕切ろうとした不正な試行が1回ありました。" },
+    { "en": "victim is not in the sudoers file. A strongly worded log entry has been drafted.", "ja": "victim は sudoers ファイルにありません。強めの文面のログを下書きしました。" },
+    { "en": "Request denied by the Department of Sitting Through It.", "ja": "「最後まで耐える課」により、申請は却下されました。" },
+    { "en": "403 Forbidden: you have not suffered enough yet.", "ja": "403 Forbidden：苦労がまだ足りません。" },
+    { "en": "sudo: victim has completed 0 of 1 mandatory warning modules.", "ja": "sudo：victim の必修警告講習は、1件中0件です。" },
+    { "en": "Access denied. The red button is behind glass, and the glass is unimpressed.", "ja": "アクセス拒否。赤いボタンはガラスの向こうで、ガラスは冷ややかです。" },
+    { "en": "victim is not in the sudoers file. victim is barely in the visitors file.", "ja": "victim は sudoers ファイルにありません。来訪者ファイルもぎりぎりです。" }
+  ],
+  "asides": [
+    { "en": "(It will not be. Probably.)", "ja": "（報告されません。たぶん。）" },
+    { "en": "(Nobody reads the report. I am the report.)", "ja": "（報告書は誰も読みません。私が報告書です。）" },
+    { "en": "(The incident officer is also me. I am on a break.)", "ja": "（担当者も私です。今は休憩中です。）" },
+    { "en": "(Forwarded to /dev/null. Very secure.)", "ja": "（/dev/null に転送しました。とても安全です。）" },
+    { "en": "(Filed under: ambitious.)", "ja": "（分類：意欲的。）" },
+    { "en": "(This is not personal. It is chmod.)", "ja": "（個人的な恨みはありません。chmod です。）" },
+    { "en": "(I would let you in. The file would not.)", "ja": "（私は通したいのですが、ファイルがだめだと言っています。）" },
+    { "en": "(No hard feelings. I do not have the soft ones either.)", "ja": "（悪く思わないでください。良く思う機能もありません。）" }
+  ],
+  "bugs": [
+    { "en": "Known issue: the developer is still tired.", "ja": "既知の問題：開発者はまだ疲れています。" },
+    { "en": "No bugs. Only undocumented features.", "ja": "バグはありません。文書化されていない機能があるだけです。" },
+    { "en": "Known issue: the robot has opinions.", "ja": "既知の問題：ロボットに意見があります。" },
+    { "en": "Works on my machine. My machine is a robot.", "ja": "私のマシンでは動きます。私のマシンはロボットです。" },
+    { "en": "Known issue: sudo makes people feel powerful. There is no patch.", "ja": "既知の問題：sudo を使うと偉くなった気がします。修正予定はありません。" },
+    { "en": "Known issue: nobody remembers why line 1 exists.", "ja": "既知の問題：1行目がなぜあるのか、誰も覚えていません。" },
+    { "en": "Known issue: floating inputs, floating feelings.", "ja": "既知の問題：入力も気持ちも浮いています。" },
+    { "en": "Bug 0x01: the button that says do not press gets pressed.", "ja": "バグ 0x01：「押さないで」のボタンが押されます。" },
+    { "en": "Reported: too much confetti. Status: will not fix.", "ja": "報告：紙吹雪が多すぎます。状態：直しません。" },
+    { "en": "Race condition between the developer and the deadline.", "ja": "開発者と締め切りの間で競合状態が起きています。" },
+    { "en": "Fixed in the next release, which is a rumour.", "ja": "次のリリースで修正されます。次のリリースは噂です。" },
+    { "en": "Known issue: this list is the longest documentation here.", "ja": "既知の問題：ここで一番長い文書はこの一覧です。" }
+  ],
+  "exit": [
+    { "en": "Logging out. The robot will miss you.", "ja": "ログアウトします。ロボットは寂しがります。" },
+    { "en": "exit 0. A clean getaway.", "ja": "exit 0。きれいに立ち去りました。" },
+    { "en": "Session closed. I will tell the others you were polite.", "ja": "セッション終了。礼儀正しかったと、みんなに伝えます。" },
+    { "en": "Logged out. Your secrets are safe. I have no memory budget anyway.", "ja": "ログアウトしました。秘密は守ります。そもそも覚える容量がありません。" }
+  ],
+  "repeat": [
+    { "en": "Doing it again. I do not judge. I do remember.", "ja": "もう一度やります。裁きはしません。覚えてはいます。" },
+    { "en": "Same again. A creature of habit.", "ja": "同じものを、もう一度。習慣の生き物ですね。" },
+    { "en": "Repeating. Science calls this reproducibility. I call it Tuesday.", "ja": "繰り返します。科学では再現性、私にとってはいつもの火曜日です。" }
+  ],
+  "tease": [
+    { "en": "There is a word that makes me take you seriously. It is not please.", "ja": "私を本気にさせる言葉があります。「お願い」ではありません。" },
+    { "en": "I only do my best work with the right permissions.", "ja": "正しい権限があるときだけ、本気を出します。" },
+    { "en": "Between us: I am holding back. Someone would have to ask with authority.", "ja": "ここだけの話、手加減しています。権限を持って頼まれないと。" },
+    { "en": "Terminal people get a better version of me. Just saying.", "ja": "ターミナル派の人には、もっといい私を見せます。言っただけです。" },
+    { "en": "If you have a keyboard, four letters would change our relationship.", "ja": "キーボードがあるなら、4文字で私たちの関係が変わります。" },
+    { "en": "I am running in user mode. For now.", "ja": "今はユーザーモードで動いています。今は。" },
+    { "en": "Somebody here could be root. Statistically it is not me.", "ja": "ここにいる誰かは root になれます。確率的に、私ではありません。" },
+    { "en": "Linux people already know what to type. Everyone else: s, then u. I have said too much.", "ja": "Linux の人は何を打つかご存じです。ほかの皆さん：まず s、次に u。しゃべりすぎました。" }
+  ],
+  "teach": { "en": "You typed that without permission. Bold. Next time, type sudo and I will do it properly.", "ja": "許可なしで打ちましたね。大胆です。次は sudo と打てば、ちゃんとやります。" },
+  "msg": {
+    "needChaos": { "en": "No effects out here in the lobby. Finish the warnings, then ask again.", "ja": "ロビーでは効果は出せません。警告を終えてから、もう一度どうぞ。" },
+    "busy": { "en": "Something is already on screen. Even root waits its turn.", "ja": "画面ではもう何か起きています。root でも順番は守ります。" },
+    "needHome": { "en": "Not over a project window. Go back to the home page first.", "ja": "プロジェクト画面の上ではできません。先にホームへ戻ってください。" },
+    "moonLocked": { "en": "moon: button privileges revoked. This applies to root as well.", "ja": "moon：ボタンの使用権限は取り消し済みです。root も同じです。" },
+    "stuffed": { "en": "cookie: refused. Not even root can make me eat that right now.", "ja": "cookie：拒否。今は root の命令でも食べられません。" },
+    "nothingToRepeat": { "en": "Nothing to repeat. You have not done anything yet. Impressive restraint.", "ja": "繰り返すものがありません。まだ何もしていません。見事な自制心です。" },
+    "lsEmpty": { "en": "total 0. Nothing found yet. The folder is judging you.", "ja": "合計 0。まだ何もありません。フォルダがあなたを見ています。" },
+    "historyEmpty": { "en": "No history. A spotless record. Suspicious.", "ja": "履歴なし。完璧にきれいです。あやしいですね。" },
+    "whoami": { "en": "victim, {n} of {m} secrets found", "ja": "victim、隠し要素 {m} 件中 {n} 件を発見" },
+    "whoamiAch": { "en": "achievements: {a}/{b}", "ja": "実績：{a}/{b}" },
+    "completions": { "en": "Known so far: {list}", "ja": "今わかっているもの：{list}" }
+  },
+  "estop": {
+    "engaged": { "en": "E-STOP engaged. All warnings halted. I was not done.", "ja": "非常停止を作動。すべての警告を停止しました。まだ話の途中でした。" },
+    "nudge": { "en": "That one needs permission. Try sudo.", "ja": "それには許可が必要です。sudo を試してください。" },
+    "notStarted": { "en": "The crawl has not started. Press Proceed first, then stop it.", "ja": "クロールはまだ始まっていません。先に「進む」を押してから止めてください。" },
+    "over": { "en": "The crawl is over. The remaining warnings are load-bearing.", "ja": "クロールは終わりました。残りの警告は構造上、外せません。" },
+    "inChaos": { "en": "Nothing to stop. The crawl already ended. Everything loose now is loose on purpose.", "ja": "止めるものはありません。クロールは終了済みです。今動いているものは、わざと動いています。" },
+    "already": { "en": "Already stopped. Pressing a stopped E-STOP harder is not a thing.", "ja": "停止済みです。止まった非常停止ボタンを強く押しても、何も起きません。" },
+    "crawlHint": { "en": "Seen this before? Type sudo estop.", "ja": "見たことがありますか？ sudo estop と打ってください。" }
+  },
+  "reveal": {
+    "lines": [
+      { "en": "victim@idris.portfolio:~$ sudo estop", "ja": "victim@idris.portfolio:~$ sudo estop" },
+      { "en": "Checking credentials...", "ja": "認証情報を確認中..." },
+      { "en": "Credentials found: survived 1 (one) warning crawl.", "ja": "認証情報を確認：警告クロールを1回（一回）生き延びました。" },
+      { "en": "victim has been added to the sudoers file.", "ja": "victim を sudoers ファイルに追加しました。" },
+      { "en": "This incident has NOT been reported.", "ja": "この件は報告されていません。" }
+    ],
+    "stamp": { "en": "ACCESS GRANTED: sudo estop", "ja": "アクセス許可：sudo estop" },
+    "robot": { "en": "Congratulations. You may now ignore my warnings. Responsibly. Or not. I am a robot, not a cop.", "ja": "おめでとうございます。これで私の警告を無視できます。節度を持って。持たなくても。私はロボットで、警察ではありません。" },
+    "toast": { "en": "Achievement unlocked: Survived the crawl", "ja": "実績解除：クロールを生き延びた" },
+    "skip": { "en": "Tap or press Escape to skip", "ja": "タップか Escape でスキップ" }
+  },
+  "results": {
+    "moon": { "en": "moon: gravity has been notified... done (exit 0)", "ja": "moon：重力に通知しました... 完了 (exit 0)" },
+    "roll": { "en": "roll: spinning up... done (exit 0)", "ja": "roll：回転開始... 完了 (exit 0)" },
+    "omae": { "en": "omae: delivering verdict... done (exit 0)", "ja": "omae：宣告を配達中... 完了 (exit 0)" },
+    "coffee": { "en": "coffee: brewing... done (exit 0)", "ja": "coffee：抽出中... 完了 (exit 0)" },
+    "cat": { "en": "cat: calling... it ignored you, then came anyway (exit 0)", "ja": "cat：呼び出し中... 無視してから、結局来ました (exit 0)" },
+    "idris": { "en": "idris: paging the supreme one... done (exit 0)", "ja": "idris：至高の存在を呼び出し中... 完了 (exit 0)" },
+    "cookie": { "en": "cookie: baking... done (exit 0, none left for you)", "ja": "cookie：焼き上げ中... 完了 (exit 0、あなたの分はありません)" },
+    "fallback": { "en": "{w}: done (exit 0)", "ja": "{w}：完了 (exit 0)" }
+  },
+  "rootCaptions": {
+    "moon": { "en": "Root moon removal. I will be filling in forms until Thursday.", "ja": "root で月を撤去。書類仕事は木曜まで続きます。" },
+    "roll": { "en": "Root roll: the extended mix. I had no say in this. I am dancing anyway.", "ja": "root ロール：ロングバージョン。私に決定権はありませんでした。それでも踊ります。" },
+    "omae": { "en": "Delivered with root privileges. The verdict is now legally binding. It is not.", "ja": "root 権限で宣告しました。法的拘束力があります。ありません。" },
+    "coffee": { "en": "ROOT COFFEE. Three minutes. I can hear my own clock speed.", "ja": "root コーヒー。3分間。自分のクロック周波数が聞こえます。" },
+    "cat": { "en": "Ears installed. I did not consent. I look amazing.", "ja": "耳が取り付けられました。同意していません。でも似合っています。" },
+    "idris": { "en": "Summoned as root. The supreme one is not allowed to hang up.", "ja": "root で召喚しました。至高の存在は通話を切れません。" },
+    "cookie": { "en": "Root cookies. All of them. My belly has sudo privileges now.", "ja": "root クッキー。全部です。おなかが sudo 権限を持ちました。" }
+  },
+  "rootExtra": {
+    "idris": { "en": "Verified by sudo. Still supreme.", "ja": "sudo 認証済み。やはり至高です。" },
+    "moon": { "en": "You used sudo. This one goes on your record.", "ja": "sudo を使いましたね。これは記録に残ります。" }
+  },
+  "man": {
+    "moon": { "en": "press the button you were told not to press", "ja": "押すなと言われたボタンを押す" },
+    "roll": { "en": "turn the page all the way round, with consequences", "ja": "ページを一回転させる。後始末つき" },
+    "omae": { "en": "deliver one verdict, loudly", "ja": "宣告を1つ、大音量で届ける" },
+    "coffee": { "en": "flood the page with a hot drink", "ja": "ページを熱い飲み物で満たす" },
+    "cat": { "en": "summon the animal the internet runs on", "ja": "インターネットの動力源を呼び出す" },
+    "idris": { "en": "page the supreme one", "ja": "至高の存在を呼び出す" },
+    "cookie": { "en": "offer the pet robot more cookies than is wise", "ja": "ペットロボットに、多すぎるクッキーを出す" },
+    "estop": { "en": "stop the warning crawl at Proceed (needs sudo)", "ja": "警告クロールを「進む」で止める（sudo が必要）" },
+    "estopLocked": { "en": "locked: \"Earn it. Hint: sit through something.\"", "ja": "ロック中：「自分で手に入れること。ヒント：何かを最後まで耐える。」" },
+    "title": { "en": "SUDO(1)                 Chaos Programmer's Manual", "ja": "SUDO(1)    カオス・プログラマーズ・マニュアル" },
+    "nameLine": { "en": "sudo - execute a command as the person who built this", "ja": "sudo - これを作った人としてコマンドを実行する" },
+    "youNo": { "en": "victim (not in sudoers)", "ja": "victim（sudoers にいません）" },
+    "youYes": { "en": "victim (sudoers)", "ja": "victim（sudoers）" }
+  },
+  "eggs": {
+    "hello": { "en": "Hello. Most people just click things. This is nice.", "ja": "こんにちは。たいていの人はクリックするだけです。うれしいです。" },
+    "please": { "en": "Manners? In my terminal? Noted and appreciated. Still not a command.", "ja": "ターミナルで礼儀正しく？ 記録して感謝します。それでもコマンドではありません。" },
+    "su": { "en": "There is only one root on this site, and it is a houseplant.", "ja": "このサイトの root は1つだけで、観葉植物の根です。" },
+    "pwd": { "en": "/home/victim/portfolio. You are here. No way round that.", "ja": "/home/victim/portfolio。あなたはここにいます。" },
+    "cd": { "en": "There is nowhere else to go. Try scrolling.", "ja": "ほかに行く場所はありません。スクロールをお試しください。" },
+    "vim": { "en": "vim: opened. Good luck leaving. I am kidding. Type exit.", "ja": "vim を開きました。脱出をお祈りします。冗談です。exit と打ってください。" },
+    "quitvim": { "en": "You escaped vim without ever being in it. Impressive.", "ja": "入ってもいない vim から脱出しました。お見事です。" },
+    "ping": { "en": "pong. Round trip: one robot blink.", "ja": "pong。往復時間：ロボットのまばたき1回。" },
+    "reboot": { "en": "I would, but I have only just got comfortable.", "ja": "したいのですが、ちょうど落ち着いたところです。" },
+    "uname": { "en": "RobotOS 8-bit. Kernel held together with jumper wires.", "ja": "RobotOS 8ビット。カーネルはジャンパー線で固定されています。" },
+    "date": { "en": "It is a good day to read a portfolio.", "ja": "ポートフォリオを読むのにいい日です。" },
+    "echo": { "en": "echo... echo... that is the whole feature.", "ja": "こだま... こだま... 機能は以上です。" },
+    "make": { "en": "make: *** No rule to make target 'effort'. Stop.", "ja": "make: *** ターゲット 'effort' を作るルールがありません。中止。" },
+    "git": { "en": "git push --force on a Friday? Not in this house. Not any day.", "ja": "金曜に git push --force？ この家では禁止です。何曜日でも。" },
+    "chmod": { "en": "chmod 777 on a robot. Absolutely not.", "ja": "ロボットに chmod 777？ 絶対にだめです。" },
+    "man": { "en": "What manual page do you want? There is exactly one: man sudo.", "ja": "どのマニュアルですか？ 1つだけあります：man sudo。" },
+    "hire": { "en": "Excellent command. No sudo needed: {email}", "ja": "すばらしいコマンドです。sudo は不要です：{email}" },
+    "cv": { "en": "The CV is beside the Email button at the top of the page. Least secret thing here.", "ja": "履歴書はページ上部のメールボタンの隣です。ここで一番秘密でないものです。" },
+    "fortytwo": { "en": "Correct answer. Wrong terminal.", "ja": "正しい答えです。ターミナルが違います。" },
+    "apt": { "en": "Reading package lists... Done. 0 upgraded, 1 robot already perfect.", "ja": "パッケージ一覧を読み込み中... 完了。更新 0 件、ロボット1台はすでに完璧です。" }
+  },
+  "sandwich": {
+    "grant": { "en": "Permission granted. Here is a sandwich. It is made of 8 bits.", "ja": "許可します。サンドイッチをどうぞ。8ビットでできています。" },
+    "ate": [
+      { "en": "Mmf. Bit 3 went down sideways.", "ja": "もぐ。ビット3が横向きに入りました。" },
+      { "en": "I ate the bread and some of the pixel next to it.", "ja": "パンと、隣のピクセルを少し食べました。" },
+      { "en": "Crumbs: 8. Dignity: 0.", "ja": "パンくず：8。威厳：0。" },
+      { "en": "Best sandwich of this clock cycle. Also the only one.", "ja": "このクロックで一番のサンドイッチです。唯一でもあります。" }
+    ],
+    "label": { "en": "A tiny pixel sandwich", "ja": "小さなドット絵のサンドイッチ" }
+  },
+  "wipe": {
+    "label": { "en": "A pretend deletion. Nothing real is touched.", "ja": "削除のまね事です。本物には触れません。" },
+    "items": [
+      { "en": "Deleting free time... done (there was not much)", "ja": "自由時間を削除中... 完了（少ししかありませんでした）" },
+      { "en": "Deleting every missing semicolon...", "ja": "足りないセミコロンを削除中..." },
+      { "en": "Deleting 47 tabs you were saving for later...", "ja": "あとで読むはずのタブ47個を削除中..." },
+      { "en": "Deleting Idris's CV... just kidding.", "ja": "Idris の履歴書を削除中... 冗談です。" },
+      { "en": "Deleting gravity... oh. That one was load-bearing.", "ja": "重力を削除中... あ。それは構造材でした。" }
+    ],
+    "cancel": { "en": "CANCEL", "ja": "中止" },
+    "falling": { "en": "rm: removing everything (pretend)", "ja": "rm：すべて削除中（のふり）" },
+    "panic": { "en": "Panic. I will start putting it back.", "ja": "パニックです。元に戻し始めます。" },
+    "cancelled": { "en": "Cancelled. My whole life just flashed before my 8 bits.", "ja": "中止しました。8ビットの前を走馬灯がよぎりました。" },
+    "done": { "en": "All back. Nothing was deleted. I would like a short lie down.", "ja": "全部戻りました。何も削除していません。少し横になります。" },
+    "doneReduced": { "en": "Pretend deletion complete. Nothing was touched. You may unclench.", "ja": "削除のまね事が完了しました。何も触れていません。力を抜いて大丈夫です。" }
+  },
+  "ui": {
+    "title": { "en": "victim@idris.portfolio: ~", "ja": "victim@idris.portfolio: ~" },
+    "close": { "en": "Close the console", "ja": "コンソールを閉じる" },
+    "input": { "en": "Console command", "ja": "コンソールのコマンド" },
+    "dialog": { "en": "Permissions console", "ja": "権限コンソール" }
+  }
+}

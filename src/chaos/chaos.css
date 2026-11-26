@@ -172,6 +172,56 @@ h1[data-name][data-prank] .ltr { transform: translate(var(--tx), var(--ty)) rota
 .coffee-liquid.rise { animation: coffee-up 900ms cubic-bezier(0.34, 1.2, 0.64, 1) forwards; }
 .coffee-liquid.hold { transform: none; }
 .coffee-liquid.drain { animation: coffee-down 900ms cubic-bezier(0.77, 0, 0.175, 1) forwards; }
+/* sudo coffee: a second, taller wave, two things surfing on it, and its name */
+.coffee-flood.root .coffee-liquid { background: #3f200c; }
+.coffee-flood.root .coffee-wave { fill: #3f200c; }
+.coffee-flood.root .coffee-wave.second { top: -86px; height: 90px; animation-duration: 1.05s; animation-direction: reverse; opacity: .85; }
+.coffee-surfer { position: absolute; top: 56%; left: 16%; font-size: 58px; line-height: 1; animation: coffee-surf 700ms ease-in-out infinite alternate; }
+.coffee-surfer.two { left: 72%; font-size: 44px; animation-delay: -350ms; }
+.coffee-root { position: absolute; left: 50%; top: 38%; translate: -50% 0; white-space: nowrap; font: 800 clamp(34px, 8vw, 84px)/1 var(--font-head); color: #f6e3c0; text-shadow: 4px 4px 0 #1d0f05; rotate: -4deg; }
+@keyframes coffee-surf { from { transform: translateY(0) rotate(-12deg); } to { transform: translateY(-22px) rotate(12deg); } }
+/* sudo roll: a bigger window and a little robot dancing at each side */
+.rick-big .rick-box { width: min(880px, 100% - 250px); min-width: min(320px, 100%); }
+.rick-crew { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; display: flex; justify-content: space-between; padding: 0 max(8px, 2vw); pointer-events: none; }
+.rick-dancer { display: block; line-height: 0; }
+.rick-dancer svg { animation: sc-dance .55s ease-in-out infinite alternate; }
+.rick-dancer .hand-l { animation: sc-armup .55s ease-in-out infinite alternate; } .rick-dancer .hand-r { animation: sc-armup .55s ease-in-out infinite alternate-reverse; }
+@media (max-width: 760px) { .rick-big .rick-box { width: 100%; } .rick-crew { top: auto; bottom: 8px; translate: none; } }
+.rick-dancer:last-child { scale: -1 1; } /* mirrored about its own middle, so it stays on screen */
+.rick-dancer .sc-notes { animation: sc-rise 1.3s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .rick-dancer svg, .rick-dancer .hand-l, .rick-dancer .hand-r, .rick-dancer .sc-notes { animation: none; } }
+@media (max-width: 760px) { .rick-dancer svg { width: 64px; height: 64px; } }
+/* sudo omae: the verdict, from every direction, for a second and a half */
+.nani-storm { position: fixed; inset: 0; z-index: 318; pointer-events: none; overflow: hidden; }
+.nani-storm span { position: absolute; font: 800 40px/1 var(--font-head); color: #fff; -webkit-text-stroke: 2px #7a0000; text-shadow: 4px 4px 0 #d10000; white-space: nowrap; animation: nani-in 700ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes nani-in { 0% { opacity: 0; scale: 2.4; } 25% { opacity: 1; scale: 1; } 75% { opacity: 1; } 100% { opacity: 0; scale: .92; } }
+.pile-root { display: block; margin-top: 10px; color: #ffd23f; }
+.summon-verified { margin: 8px 0 0; padding: 4px 14px; justify-self: center; background: #14532d; color: #eafff0; border: 2px solid #eafff0; border-radius: 999px; font: 700 16px/1.4 var(--font-mono); text-align: center; }
+/* things arrive instead of appearing: clips and the song fade in, the brewing bar slides down, new ears pop */
+.clip, .rick { animation: chaos-arrive 180ms ease-out backwards; }
+.coffee-brew { animation: brew-in 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.rick-big .rick-box { animation: box-in 320ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+.sc-ears { transform-box: view-box; transform-origin: 60px 40px; animation: ears-pop 460ms cubic-bezier(0.34, 1.6, 0.64, 1) backwards; }
+@keyframes chaos-arrive { from { opacity: 0; } }
+@keyframes brew-in { from { opacity: 0; translate: 0 -14px; } }
+@keyframes box-in { from { opacity: 0; scale: .93; } }
+@keyframes ears-pop { from { opacity: 0; transform: translateY(14px) scaleY(.4); } }
+@media (prefers-reduced-motion: reduce) { .rick-big .rick-box, .sc-ears { animation: none; } .coffee-brew { animation-name: chaos-arrive; } }
+/* the pretend rm -rf: a panel with a countdown and a big CANCEL; the page itself does the falling */
+.wipe { position: fixed; z-index: 705; left: 50%; top: 14vh; translate: -50% 0; width: min(560px, 92vw); max-height: 72vh; overflow-y: auto; display: grid; gap: 10px; padding: 14px 16px 16px; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 14px; box-shadow: 6px 6px 0 #26221f; font: 500 16px/1.45 var(--font-mono); animation: wipe-in 260ms cubic-bezier(0.34, 1.3, 0.64, 1) backwards; }
+.wipe.leaving { pointer-events: none; animation: wipe-out 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+@keyframes wipe-in { from { opacity: 0; translate: -50% -26px; scale: .96; } }
+@keyframes wipe-out { to { opacity: 0; translate: -50% -16px; scale: .97; } }
+@media (prefers-reduced-motion: reduce) { .wipe { animation: chaos-arrive 180ms ease-out !important; } .wipe.leaving { animation: chaos-leave 150ms ease-out forwards !important; } }
+@keyframes chaos-leave { to { opacity: 0; } }
+.wipe-label { margin: 0; padding: 4px 10px; background: #26221f; color: #fff8ea; border-radius: 8px; font-weight: 700; }
+.wipe-list { min-height: 9.5em; }
+.wipe-list p { margin: 0; }
+.wipe-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.wipe-count { min-width: 2ch; font: 800 52px/1 var(--font-head); color: #b3261e; text-align: center; }
+.wipe-cancel { flex: 1; min-height: 56px; font: 800 24px/1 var(--font-head); letter-spacing: .08em; color: #fff; background: #c62419; border: 3px solid #26221f; border-radius: 12px; box-shadow: 0 5px 0 #26221f; cursor: pointer; transition: transform 140ms ease-out, box-shadow 140ms ease-out; }
+.wipe-cancel:active { transform: translateY(4px); box-shadow: 0 1px 0 #26221f; }
+.wipe-cancel:focus-visible { outline: 4px solid #f2b441; outline-offset: 3px; }
 @keyframes coffee-up { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes coffee-down { from { transform: none; } to { transform: translateY(100%); } }
 .coffee-wave { position: absolute; left: 0; width: 200%; top: -38px; height: 40px; fill: #5a3217; stroke: #e9d3b0; stroke-width: 3; animation: coffee-slide 1.6s linear infinite; }
@@ -194,7 +244,7 @@ html.vibrate main { animation: coffee-vib .08s linear infinite alternate; }
 html.coffee-steam main h2 { position: relative; }
 html.coffee-steam main h2::after { content: ''; position: absolute; left: 6px; top: -22px; width: 26px; height: 26px; background: radial-gradient(circle at 30% 80%, rgba(255, 255, 255, .8) 0 6px, transparent 7px), radial-gradient(circle at 70% 55%, rgba(255, 255, 255, .7) 0 5px, transparent 6px), radial-gradient(circle at 40% 25%, rgba(255, 255, 255, .6) 0 4px, transparent 5px); animation: coffee-steam 2.4s ease-out infinite; pointer-events: none; }
 @keyframes coffee-steam { from { transform: translateY(8px); opacity: .9; } to { transform: translateY(-14px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { html.vibrate main, html.coffee-steam main h2::after, .coffee-wave, .coffee-bubble { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html.vibrate main, html.coffee-steam main h2::after, .coffee-wave, .coffee-bubble, .coffee-surfer, .nani-storm span { animation: none; } }
 
 .ach-help { font: 700 11px var(--font-mono); color: #8a3300; }
 @media (max-width: 700px) {
@@ -243,6 +293,7 @@ html.hitstop *, html.hitstop *::before, html.hitstop *::after { animation-play-s
 .hb-progress { box-sizing: border-box; min-width: 0; grid-template-columns: minmax(0, 1fr); padding: 10px 14px 14px; border-top: 2px dashed color-mix(in srgb, var(--ink) 35%, transparent); display: grid; gap: 8px; }
 .hb-quiet { margin: 0; font-size: 12.5px; line-height: 1.4; opacity: .75; }
 .hb-quiet:empty { display: none; }
+@media (max-width: 700px) { .hb-quiet { font-size: 14px; } }
 .hb-progress-opts { display: flex; flex-wrap: wrap; gap: 8px; }
 .hb-progress-opts .btn { min-height: 44px; font-size: 14px; padding: 0 12px; }
 .hb-code { display: flex; gap: 8px; align-items: stretch; margin: 0; }

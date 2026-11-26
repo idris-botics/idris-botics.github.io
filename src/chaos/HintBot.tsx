@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Lightbulb, X } from 'lucide-react'
 import data from '../content/jokes/hintbot.json'
 import { markHelped, noteHint } from './hintsStore'
-import { ACH_TOTAL, lastLeft, nextToHint } from './secretsRegistry'
+import { lastLeft, nextToHint, secretsFor } from './secretsRegistry'
+import { useKeyboardDevice } from './device'
 import Clip from './Clip'
 import ProgressTools from './ProgressTools'
 import { HOST_THIRD_PARTY_CLIPS } from './config'
@@ -56,15 +57,16 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
   const [step, setStep] = useState<Step | null>(null)
   const [bubble, setBubble] = useState('')
   const [clip, setClip] = useState(false)
-  const live = useRef({ found })
-  useEffect(() => { live.current = { found } })
+  const list = secretsFor(useKeyboardDevice()) // touch-only devices are never hinted at things that need a keyboard
+  const live = useRef({ found, list })
+  useEffect(() => { live.current = { found, list } })
 
   // now and then the bot pipes up by itself with a taunt, never over a project window or a set piece
   useEffect(() => {
     let t = 0, hide = 0
     const next = (ms: number) => {
       t = window.setTimeout(() => {
-        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew')
+        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe')
         if (!busy) {
           const tn = TAUNTS[draw('ambient', TAUNTS.length)]
           setBubble(tn[lang])
@@ -82,9 +84,9 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
   // the next hint for the first secret that has not been found; `force` ignores the timers (the "just tell me" answer).
   // When exactly one achievement is left, the first request plays the "tell me, tell me" clip as a joke before the normal hint tiers.
   const reveal = (force = false) => {
-    const e = nextToHint(live.current.found)
-    if (!e) { setStep({ k: 'msg', text: live.current.found.length >= ACH_TOTAL ? UNCHARTED[lang] : ui.none[lang] }); return }
-    const last = lastLeft(live.current.found)
+    const e = nextToHint(live.current.found, live.current.list)
+    if (!e) { setStep({ k: 'msg', text: live.current.found.length >= live.current.list.length ? UNCHARTED[lang] : ui.none[lang] }); return }
+    const last = lastLeft(live.current.found, live.current.list)
     const wantsClip = !clipShown && ((last && last.finalHintClip !== false) || e.rewardsClip)
     if (wantsClip) {
       clipShown = true
@@ -126,7 +128,7 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
     if (open) { setOpen(false); setStep(null); return }
     setBubble('')
     setOpen(true)
-    if (live.current.found.length >= ACH_TOTAL) { setStep({ k: 'msg', text: UNCHARTED[lang] }); return } // nothing to ask, nothing to hint at
+    if (live.current.found.length >= live.current.list.length) { setStep({ k: 'msg', text: UNCHARTED[lang] }); return } // nothing to ask, nothing to hint at
     if (Date.now() < refusedUntil) { setStep({ k: 'msg', text: ui.refused[lang] }); return }
     asked++
     shown.current = 0

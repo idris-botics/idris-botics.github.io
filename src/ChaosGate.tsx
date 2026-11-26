@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sfx, startMusic } from './chaos/sfx'
 import MuteButton from './chaos/MuteButton'
+import { isKeyboardDevice } from './chaos/device'
+import { crawlSurvived } from './chaos/sudo/signals'
+import sudoText from './content/jokes/sudo.json'
 
 type Lang = 'en' | 'ja'
 type L = { en: string; ja: string }
@@ -56,6 +59,15 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
   const [ready, setReady] = useState(reduced)
   const [canSkip, setCanSkip] = useState(false)
   const [caught, setCaught] = useState(false) // said they did not read the message on the last question
+  const [halted, setHalted] = useState(false) // "sudo estop": the crawl is stopped and waits at Proceed
+  const [seen, setSeen] = useState(false) // survived this crawl before (and has a keyboard): the first line says how to stop it
+  const stopMusic = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    let alive = true
+    // loaded on demand: the saved progress is not part of the first download
+    if (isKeyboardDevice()) void import('./chaos/sudo/state').then((m) => { if (alive) setSeen(m.estopUnlocked()) })
+    return () => { alive = false }
+  }, [])
   const crawlRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!caught) return
@@ -72,13 +84,24 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
     el.style.setProperty('--crawl-end', `-${h + 60}px`)
     el.style.animationDuration = `${sec}s`
     crawlMs.current = sec * 1000
-  }, [step, reduced, lang])
+  }, [step, reduced, lang, seen])
+  // the emergency stop (chaos/sudo): the text halts at its end, where it can still be read, and Proceed is there. Nothing further.
+  useEffect(() => {
+    if (step !== -1) return
+    const stop = () => { stopMusic.current?.(); stopMusic.current = null; sfx('thud'); setHalted(true); setCanSkip(true) }
+    addEventListener('portfolio:estop', stop)
+    return () => removeEventListener('portfolio:estop', stop)
+  }, [step])
+  useLayoutEffect(() => { if (halted) { const el = crawlRef.current?.parentElement?.parentElement; if (el) el.scrollTop = el.scrollHeight } }, [halted])
+  /** Proceed or OK at the end of the crawl: on to the questions, and the crawl has been survived. */
+  const leaveCrawl = (sound: 'blip' | 'alarm') => { sfx(sound); crawlSurvived(); setStep(0) }
   useEffect(() => {
     if (step !== -1) return // music starts only after the visitor has pressed Proceed
     const stop = startMusic()
+    stopMusic.current = stop
     const fallback = window.setTimeout(() => setReady(true), crawlMs.current + 10000) // never leave the screen without a way forward
     const skip = window.setTimeout(() => setCanSkip(true), crawlMs.current * 0.65) // Proceed appears about two thirds of the way through the crawl
-    return () => { stop(); clearTimeout(fallback); clearTimeout(skip) }
+    return () => { stopMusic.current?.(); stopMusic.current = null; clearTimeout(fallback); clearTimeout(skip) }
   }, [step])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
@@ -121,9 +144,10 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
       <MuteButton lang={lang} />
       {!s ? (
         <>
-          <div className={reduced ? 'crawl crawl-static' : 'crawl'}>
+          <div className={reduced || halted ? 'crawl crawl-static' : 'crawl'} data-halted={halted || undefined}>
             <div className="crawl-plane">
               <div className="crawl-inner" ref={crawlRef} onAnimationEnd={() => setReady(true)}>
+                {seen && <p className="crawl-sudo">{sudoText.estop.crawlHint[lang]}</p>}
                 <h2>{t(TITLE)}</h2>
                 <h3>{t(SUB)}</h3>
                 {CRAWL.map((p) => <p key={p.en}>{tt(p)}</p>)}
@@ -132,8 +156,8 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
           </div>
           <div className="gate-actions">
             <button className="btn" onClick={onCancel}>{lang === 'en' ? 'Take me back' : '戻る'}</button>
-            {canSkip && !ready && <button className="btn" onClick={() => { sfx('blip'); setStep(0) }}>{lang === 'en' ? 'Proceed' : '進む'}</button>}
-            {ready && <button className="btn chaos-btn" autoFocus onClick={() => { sfx('alarm'); setStep(0) }}>OK</button>}
+            {canSkip && (!ready || halted) && <button key={halted ? 'halted' : 'skip'} className={halted ? 'btn chaos-btn' : 'btn'} autoFocus={halted} onClick={() => leaveCrawl('blip')}>{lang === 'en' ? 'Proceed' : '進む'}</button>}
+            {ready && !halted && <button className="btn chaos-btn" autoFocus onClick={() => leaveCrawl('alarm')}>OK</button>}
           </div>
         </>
       ) : (

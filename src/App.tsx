@@ -18,6 +18,7 @@ import { hero, aboutText, pathRows, learning, fieldEvents, fieldPhotos, strip, p
 import { personal } from './personal'
 import { restoreHome, useRoute } from './route'
 import { preShell } from './preShell'
+import { isKeyboardDevice } from './chaos/device'
 
 /** The hero picture is a 15 s muted loop built from real build photos and simulation footage. Reduced motion shows the first frame and a play button. */
 function HeroReel({ lang }: { lang: 'en' | 'ja' }) {
@@ -83,6 +84,7 @@ function PeekReel({ alt, lang }: { alt: string; lang: 'en' | 'ja' }) {
 }
 
 const Chaos = lazy(() => import('./chaos/Chaos'))
+const Sudo = lazy(() => import('./chaos/sudo/Sudo')) // the hidden console: the warning screens and Chaos only
 const PointField = lazy(() => import('./PointField')) // Chaos's background points
 const ProjectPage = lazy(() => import('./ProjectPage')) // a project page: the home page does not need it
 const Scenery = lazy(() => import('./Scenery')) // the long cartoon background; its own small file, so it never delays the first paint
@@ -211,7 +213,8 @@ export default function App() {
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [mode, gate, setEvicted, toggleMode])
-  const warm = () => { void import('./chaos/Chaos') }
+  // pointing at the Chaos button fetches what it needs; with a keyboard that includes the console, so a quick typist loses nothing
+  const warm = () => { void import('./chaos/Chaos'); if (isKeyboardDevice()) void import('./chaos/sudo/Sudo') }
 
   return (
     <>
@@ -369,6 +372,7 @@ export default function App() {
       </div>
 
       {mode === 'chaos' && <ChaosGuard key="chaos"><Suspense fallback={null}><Chaos /></Suspense></ChaosGuard>}
+      {(gate || mode === 'chaos') && <ChaosGuard key="sudo"><Suspense fallback={null}><Sudo lang={lang} gate={gate} /></Suspense></ChaosGuard>}
     </>
   )
 }

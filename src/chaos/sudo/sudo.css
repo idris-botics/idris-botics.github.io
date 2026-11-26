@@ -1,0 +1,109 @@
+/* The sudo console, its reveal and its small friends. Same cartoon-OS family as the other Chaos windows: charcoal outline, cream surface. */
+
+/* the page behind is dimmed a little and ignores clicks; Restore order and the crawl's Proceed button stay above the dim */
+.sudo-dim { position: fixed; inset: 0; z-index: 700; background: rgba(20, 18, 16, .2); animation: sudo-fade .16s ease-out; }
+.sudo-win { position: fixed; z-index: 701; left: 50%; top: 12vh; width: min(560px, 92vw); translate: calc(-50% + var(--dx, 0px)) var(--dy, 0px); display: flex; flex-direction: column; max-height: max(240px, min(60vh, calc(88vh - 230px))); animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; text-align: left; }
+.sudo-frame { display: flex; flex-direction: column; min-height: 0; max-height: inherit; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 14px; box-shadow: 6px 6px 0 #26221f; overflow: hidden; font: 500 16px/1.5 var(--font-mono, ui-monospace, monospace); }
+.sudo-frame.shake { animation: sudo-shake 150ms linear; }
+.sudo-bar { display: flex; align-items: center; gap: 6px; flex: none; min-height: 46px; padding: 0 10px 0 0; background: #f2b441; border-bottom: 3px solid #26221f; cursor: grab; touch-action: none; user-select: none; }
+.sudo-bar:active { cursor: grabbing; }
+.sudo-bar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; text-align: center; padding-right: 40px; }
+.sudo-bar i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #26221f; background: #fff8ea; flex: none; }
+.sudo-bar i + i { background: #9ed9cb; }
+.sudo-x { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; background: transparent; border: 0; cursor: pointer; border-radius: 12px; }
+.sudo-x span { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 2px solid #26221f; background: #ee6a4c; color: #26221f; transition: transform 140ms ease-out; }
+.sudo-x:active span { transform: scale(.9); }
+@media (hover: hover) and (pointer: fine) { .sudo-x:hover span { transform: scale(1.12); } }
+.sudo-x:focus-visible { outline: 3px solid #26221f; outline-offset: -3px; }
+
+/* one scroll pane: the scrollback and the prompt line */
+.sudo-scroll { position: relative; flex: 1 1 auto; min-height: 168px; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px 14px; cursor: text; }
+.sudo-scroll .sl { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; }
+.sudo-scroll .sl-in { color: #5a4a2a; }
+.sudo-scroll .sl-robot { color: #8a3300; }
+.sudo-scroll .sl-robot::before { content: '[robot] '; font-weight: 700; }
+.sudo-scroll .sl-man, .sudo-scroll .sl-indent, .sudo-scroll .sl-row { margin-bottom: 2px; }
+.sudo-scroll .sl-indent { padding-left: 2ch; }
+.sudo-scroll .sl-row { padding-left: 11ch; text-indent: -11ch; }
+.sudo-scroll .sl-head { margin: 4px 0 0; font-weight: 700; }
+.sudo-prompt { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; margin: 4px 0 0; }
+.sudo-prompt label { font-weight: 700; color: #1f6f5c; }
+.sudo-prompt input { flex: 1 1 12ch; min-width: 0; min-height: 32px; padding: 2px 4px; font: inherit; font-size: 16px; color: #26221f; background: transparent; border: 0; border-bottom: 2px dashed rgba(38, 34, 31, .35); border-radius: 0; caret-color: #ee6a4c; }
+.sudo-prompt input:focus { outline: none; border-bottom: 2px solid #26221f; }
+
+/* the way out is quicker than the way in, and goes back where it came from */
+.sudo-layer.leaving { pointer-events: none; }
+.sudo-layer.leaving .sudo-win { animation: sudo-out 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+.sudo-layer.leaving .sudo-dim { animation: sudo-unfade 180ms ease-out forwards; }
+@keyframes sudo-out { to { opacity: 0; transform: translateY(-22px) scale(.965); } }
+@keyframes sudo-unfade { to { opacity: 0; } }
+.sudo-reveal.leaving { animation: sudo-unfade 220ms ease-out forwards; }
+.sudo-reveal.leaving .sr-stack { pointer-events: none; animation: sudo-out 220ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+@keyframes sudo-in { from { opacity: 0; transform: translateY(-46px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes sudo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sudo-shake { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
+
+/* above the dim: Restore order (the rest of the header waits), and on the warning screens the buttons that lead on */
+html.sudo-open .site-header { z-index: 710; }
+html.sudo-open .site-header .wrap > :not(.chaos-btn) { pointer-events: none; }
+html.sudo-open .gate .sudo-dim { z-index: 5; }
+html.sudo-open .gate .sudo-win { z-index: 6; }
+html.sudo-open .gate .crawl ~ .gate-actions { z-index: 8; }
+html.sudo-open .gate .notice-actions { position: relative; z-index: 8; }
+/* the pet robot's bubble keeps clear of the window */
+html.sudo-open .toast { max-width: min(320px, 80vw, max(200px, calc(50vw - min(280px, 46vw) - 30px))); }
+/* with no room beside the window, the bubble goes wide and low instead */
+@media (max-width: 999px) { html.sudo-open .toast { max-width: min(460px, 80vw); } }
+
+/* the sandwich: it drops in, and the robot eats it badly */
+.sudo-snack { display: flex; align-items: flex-end; gap: 0; margin: 6px 0 10px; min-height: 90px; }
+.sudo-sandwich { image-rendering: pixelated; flex: none; }
+.sudo-snack.fresh .sudo-sandwich { animation: sudo-drop 620ms cubic-bezier(0.34, 1.5, 0.64, 1) backwards; }
+.sudo-snack-bot { position: relative; display: inline-block; margin-left: -2px; line-height: 0; }
+.sudo-snack.eating .sudo-snack-bot svg { animation: sudo-chew .22s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+.sudo-crumbs { position: absolute; left: 0; bottom: 6px; }
+.sudo-crumbs i { position: absolute; width: 6px; height: 6px; background: #b9803f; animation: sudo-crumb 800ms ease-out forwards; }
+.sudo-crumbs i:nth-child(1) { --dx: -46px; --dy: -22px; } .sudo-crumbs i:nth-child(2) { --dx: -22px; --dy: 4px; animation-delay: .08s; } .sudo-crumbs i:nth-child(3) { --dx: -64px; --dy: 6px; animation-delay: .16s; } .sudo-crumbs i:nth-child(4) { --dx: 58px; --dy: -30px; animation-delay: .24s; } .sudo-crumbs i:nth-child(5) { --dx: 70px; --dy: 2px; animation-delay: .32s; }
+@keyframes sudo-drop { from { opacity: 0; transform: translateY(-70px) rotate(-14deg); } to { opacity: 1; transform: none; } }
+@keyframes sudo-chew { from { transform: rotate(-7deg); } to { transform: rotate(8deg) scale(1.05, .94); } }
+@keyframes sudo-crumb { to { transform: translate(var(--dx), var(--dy)) rotate(200deg); opacity: 0; } }
+
+/* the pet robot's line on the warning screens */
+.sudo-say { position: fixed; right: 14px; bottom: 90px; z-index: 9; animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; display: flex; align-items: flex-end; gap: 8px; max-width: min(380px, 86vw); cursor: pointer; }
+.sudo-say p { margin: 0 0 30px; padding: 10px 14px; background: #fff8ea; color: #26221f; border: 2px solid #26221f; border-radius: 16px 16px 4px 16px; box-shadow: 3px 3px 0 #26221f; font: 600 16px/1.4 var(--font-body); text-align: left; }
+
+/* the reveal: only its own pieces catch the pointer. It sits at the top, and the question under it slides down to make room. */
+.sudo-reveal { position: fixed; inset: 0; z-index: 720; pointer-events: none; display: flex; justify-content: center; align-items: flex-start; padding: max(12px, 3vh) 12px 0; }
+.gate .gate-card { transition: translate 360ms cubic-bezier(0.77, 0, 0.175, 1); }
+html.sudo-revealing .gate .gate-card { translate: 0 clamp(0px, calc(486px - 50vh), calc(50vh - 120px)); }
+.sr-stack { pointer-events: auto; cursor: pointer; width: min(560px, 92vw); display: grid; gap: 8px; justify-items: center; animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+.sr-stack.slam { animation: sr-slam 340ms linear; }
+.sr-win { position: relative; width: 100%; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 14px; box-shadow: 6px 6px 0 #26221f; overflow: hidden; font: 500 16px/1.45 var(--font-mono, ui-monospace, monospace); text-align: left; }
+.sr-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #f2b441; border-bottom: 3px solid #26221f; }
+.sr-bar i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid #26221f; background: #ee6a4c; }
+.sr-bar i:nth-child(2) { background: #fff8ea; } .sr-bar i:nth-child(3) { background: #9ed9cb; }
+.sr-bar b { flex: 1; text-align: center; padding-right: 40px; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-body { min-height: 138px; padding: 8px 14px; }
+.sr-body p { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
+.sr-stamp { position: absolute; left: 50%; top: 58%; translate: -50% -50%; width: max-content; max-width: 90%; padding: 8px 16px; font: 800 clamp(18px, 3.4vw, 26px)/1.2 var(--font-head); text-align: center; text-transform: uppercase; color: #14532d; background: rgba(217, 248, 224, .96); border: 5px double #14532d; border-radius: 10px; rotate: -7deg; animation: sr-stamp 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.sr-robot { display: flex; align-items: center; gap: 10px; width: 100%; animation: sudo-fade .2s ease-out; }
+.sr-robot svg { flex: none; }
+.sr-robot p, .sr-toast { margin: 0; padding: 8px 14px; background: #fff8ea; color: #26221f; border: 2px solid #26221f; border-radius: 14px; box-shadow: 3px 3px 0 #26221f; font: 600 16px/1.4 var(--font-body); }
+.sr-toast { background: #ffd45e; font-weight: 800; animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.sr-skip { margin: 0; padding: 2px 10px; border-radius: 999px; background: rgba(20, 18, 16, .78); color: #fff8ea; font: 600 14px/1.5 var(--font-body); }
+.sr-confetti { position: absolute; inset: 0; overflow: hidden; }
+.sr-confetti i { position: absolute; top: -14px; width: 9px; height: 14px; animation: sr-fall linear forwards; }
+@keyframes sr-stamp { from { opacity: 0; scale: 2.1; } to { opacity: 1; scale: 1; } }
+@keyframes sr-slam { 15% { transform: translate(-6px, 3px); } 30% { transform: translate(5px, -3px); } 50% { transform: translate(-4px, 2px); } 70% { transform: translate(2px, -1px); } 100% { transform: none; } }
+@keyframes sr-toast { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sr-fall { to { transform: translateY(105vh) rotate(540deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gate .gate-card { transition: none; }
+  /* the site switches every animation off under reduced motion; these are opacity only, so they stay */
+  .sudo-win, .sr-stack { animation: sudo-fade 180ms ease-out !important; }
+  .sudo-layer.leaving .sudo-win, .sudo-reveal.leaving .sr-stack { animation: sudo-unfade 150ms ease-out forwards !important; }
+  .sr-stack.slam, .sudo-frame.shake, .sudo-snack.fresh .sudo-sandwich, .sudo-snack.eating .sudo-snack-bot svg, .sudo-crumbs i { animation: none; }
+  .sr-stamp, .sr-toast { animation: sudo-fade 180ms ease-out !important; }
+  .sudo-crumbs { display: none; }
+}

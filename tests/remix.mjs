@@ -60,7 +60,7 @@ const catClip = (p) => p.evaluate(() => { const v = document.querySelector('.cli
   check((await p.evaluate(() => localStorage.getItem('chaos-remix'))) === null, 'and unlocks nothing')
   await p.waitForSelector('.remix-flush', { state: 'detached', timeout: 8000 }).catch(() => {})
   await p.locator('.ach button').first().click()
-  check((await p.locator('.ach li').count()) === 1, 'and keeps the achievements it had (it is only a test)')
+  check((await p.locator('.ach li').count()) === 2, 'and keeps the achievements it had (it is only a test): coffee, and the crawl')
   await ctx.close()
 }
 // finding every achievement unlocks it

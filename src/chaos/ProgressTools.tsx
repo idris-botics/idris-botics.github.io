@@ -68,7 +68,7 @@ export default function ProgressTools({ lang }: { lang: Lang }) {
       )}
       {mode === 'restore' && (
         <form className="hb-code" onSubmit={(e) => { e.preventDefault(); run() }}>
-          <input value={typed} onChange={(e) => { setTyped(e.target.value); setMsg('') }} placeholder="IDRIS-XXXX-XXX" aria-label={T.fieldLabel[lang]} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="go" />
+          <input value={typed} onChange={(e) => { setTyped(e.target.value); setMsg('') }} placeholder="IDRIS-XXXX-XXXX" aria-label={T.fieldLabel[lang]} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="go" />
           <button type="submit" className="btn">{T.go[lang]}</button>
         </form>
       )}

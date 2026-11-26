@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { caption } from './captions'
 import { sfx } from './sfx'
 import { hitStop } from './juice'
-import { coffeeRuns, extendCaffeine } from './caffeine'
+import { coffeeRuns, extendCaffeine, rootCaffeine } from './caffeine'
 
 type Props = {
   lang: 'en' | 'ja'
@@ -28,7 +28,8 @@ const RINGS = [
  * Later times it is typed: a quip, an error code, a shaking mug on the cursor, a caffeine limit.
  * Only transform and opacity animate, so it stays smooth on a phone. Click or tap the flood to drain it at once.
  */
-export default function Coffee({ lang, say, award, start, end, fire }: Props & { fire: { n: number } }) {
+export default function Coffee({ lang, say, award, start, end, fire }: Props & { fire: { n: number; root?: boolean } }) {
+  const [rooted, setRooted] = useState(false) // run with sudo: a taller flood with a second wave, and three minutes of caffeine
   const [phase, setPhase] = useState<Phase>('idle')
   const [pct, setPct] = useState(0)
   const [label, setLabel] = useState('')
@@ -44,7 +45,8 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
 
   const finish = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; setPhase('idle'); setPct(0); end() }, [end])
 
-  const brew = useCallback(() => {
+  const brew = useCallback((asRoot = false) => {
+    setRooted(asRoot)
     setPhase('brew'); setPct(0); setLabel(caption('coffee-b1', langRef.current) ?? '')
     const steps: [number, number, string][] = [[0, 12, 'coffee-b1'], [500, 47, 'coffee-b2'], [1100, 99, 'coffee-b3']]
     for (const [ms, p, id] of steps) later(() => { setPct(p); setLabel(caption(id, langRef.current) ?? '') }, ms)
@@ -53,6 +55,7 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
     later(() => { setPhase('drain'); sfx('slurp'); setRings(3 + (times.current % 2)); document.documentElement.classList.add('coffee-steam') }, 3700)
     later(() => { setCan(true); sfx('gachon') }, 4300)
     later(() => { setPhase('idle'); end() }, 4800)
+    if (asRoot) later(() => rootCaffeine(), 4800)
     later(() => setCan(false), 7000)
     later(() => document.documentElement.classList.remove('coffee-steam'), 14000)
   }, [end])
@@ -62,8 +65,16 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
     if (!fire.n) return
     const n = coffeeRuns() + 1 // kept for the whole visit: a second run never repeats the first show
     times.current = n
-    if (n === 1) award('coffee')
+    if (n === 1 || fire.root) award('coffee')
     dispatchEvent(new Event('portfolio:coffee')) // the workbench arm drops a cup
+    if (fire.root) {
+      // with sudo it floods every time, whatever has already happened this visit
+      if (reduced()) { setRings((r) => Math.max(r, 2)); rootCaffeine(); return }
+      timers.current.forEach(clearTimeout); timers.current = []
+      document.documentElement.classList.remove('vibrate'); setMug(false); setCan(false)
+      start(); brew(true)
+      return
+    }
     if (reduced()) { setRings((r) => Math.max(r, 1)); cap('coffee-r', 5000); extendCaffeine(); return }
     if (n === 1) { if (start()) { brew(); later(() => extendCaffeine(), 4800) } else times.current--; return }
     extendCaffeine() // every later run adds about 90 more seconds, up to five minutes in total
@@ -107,8 +118,9 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
         </div>
       )}
       {(phase === 'rise' || phase === 'hold' || phase === 'drain') && (
-        <div className="coffee-flood" aria-hidden="true" onClick={() => { setPhase('drain'); later(finish, 800) }}>
+        <div className={rooted ? 'coffee-flood root' : 'coffee-flood'} aria-hidden="true" onClick={() => { setPhase('drain'); later(finish, 800); if (rooted) later(() => rootCaffeine(), 800) }}>
           <div className={`coffee-liquid ${phase}`}>
+            {rooted && <><svg className="coffee-wave second" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20 Q50 -8 100 20 T200 20 T300 20 T400 20 T500 20 T600 20 T700 20 T800 20 V40 H0Z" /></svg><span className="coffee-surfer">🤖</span><span className="coffee-surfer two">☕</span><b className="coffee-root">ROOT BREW</b></>}
             <svg className="coffee-wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20 Q50 0 100 20 T200 20 T300 20 T400 20 T500 20 T600 20 T700 20 T800 20 V40 H0Z" /></svg>
             {bubbles.map((b, i) => <i key={i} className="coffee-bubble" style={{ left: `${b.x}%`, width: b.s, height: b.s, animationDuration: `${b.d}s`, animationDelay: `${b.l}s` }} />)}
           </div>

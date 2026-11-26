@@ -7,7 +7,7 @@ export type Pose = 'idle' | 'happy' | 'dizzy' | 'shock' | 'love' | 'dance' | 'sl
 const SPIRAL = (cx: number) => `M${cx} 54 a1.5 1.5 0 1 1 3 0 a3 3 0 1 1 -6 0 a4.5 4.5 0 1 1 9 0 a6 6 0 1 1 -12 0 a7.5 7.5 0 1 1 15 0`
 const HEART = (cx: number, cy: number, s: number) => `M${cx} ${cy + 5 * s} C${cx - 9 * s} ${cy - 1 * s} ${cx - 5 * s} ${cy - 8 * s} ${cx} ${cy - 3 * s} C${cx + 5 * s} ${cy - 8 * s} ${cx + 9 * s} ${cy - 1 * s} ${cx} ${cy + 5 * s} Z`
 
-export default function Scout({ size = 120, mood = 'off', full = 0, stuffed = false, pose = 'idle' }: { size?: number; mood?: 'off' | 'wired' | 'crashed'; full?: number; stuffed?: boolean; pose?: Pose }) {
+export default function Scout({ size = 120, mood = 'off', full = 0, stuffed = false, pose = 'idle', ears = false }: { size?: number; mood?: 'off' | 'wired' | 'crashed'; full?: number; stuffed?: boolean; pose?: Pose; ears?: boolean }) {
   const l = useRef<SVGCircleElement>(null)
   const r = useRef<SVGCircleElement>(null)
   const svg = useRef<SVGSVGElement>(null)
@@ -71,6 +71,12 @@ export default function Scout({ size = 120, mood = 'off', full = 0, stuffed = fa
   return (
     <svg ref={svg} width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" className={cls} style={{ overflow: 'visible' }}>
       <g className="ant"><line x1="60" y1="8" x2="60" y2="24" stroke="#9aa6c8" strokeWidth="4" /><circle cx="60" cy="8" r="6" fill="#ffd45e" /></g>
+      {ears && (
+        <g className="sc-ears" stroke={dark} strokeWidth="4" strokeLinejoin="round">
+          <path d="M24 42 L22 4 L52 25 Z" fill="#e8ecf8" /><path d="M96 42 L98 4 L68 25 Z" fill="#e8ecf8" />
+          <path d="M29 28 L28 14 L41 23 Z" fill="#ff9cc2" stroke="none" /><path d="M91 28 L92 14 L79 23 Z" fill="#ff9cc2" stroke="none" />
+        </g>
+      )}
       <rect x="20" y="24" width="80" height="62" rx="22" fill="#e8ecf8" stroke={dark} strokeWidth="4" />
       <rect x="30" y="36" width="60" height="36" rx="16" fill={dark} />
       {eyes}

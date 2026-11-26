@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Clip from './Clip'
 import { fanfare } from './sfx'
+import sudoText from '../content/jokes/sudo.json'
 
 type L = { en: string; ja: string }
 type Props = {
@@ -39,13 +40,23 @@ const pickLine = () => {
  */
 export default function Conjure({ lang, say, award }: Props) {
   const [summon, setSummon] = useState(false)
+  const [big, setBig] = useState(false) // summoned through sudo: twice the confetti and one more caption
+  const nextBig = useRef(false)
+  useEffect(() => {
+    const f = (e: Event) => { if ((e as CustomEvent<string>).detail === 'idris') nextBig.current = true }
+    addEventListener('portfolio:root', f)
+    return () => removeEventListener('portfolio:root', f)
+  }, [])
   const [cat, setCat] = useState(false)
   const live = useRef({ lang, say, award })
   useEffect(() => { live.current = { lang, say, award } })
   const dodges = useRef(0)
 
   const openSummon = useCallback(() => {
+    const asRoot = nextBig.current
+    nextBig.current = false
     if (document.querySelector(BUSY)) return
+    setBig(asRoot)
     setSummon(true)
     live.current.award('idris')
     dispatchEvent(new Event('portfolio:bow'))
@@ -88,12 +99,13 @@ export default function Conjure({ lang, say, award }: Props) {
   return (
     <>
       {summon && (
-        <div className="summon" role="dialog" aria-modal="true" aria-label={label} onClick={() => setSummon(false)}>
+        <div className={big ? 'summon summon-root' : 'summon'} role="dialog" aria-modal="true" aria-label={label} onClick={() => setSummon(false)}>
           {!reduced() && (
             <div className="summon-fx" aria-hidden="true">
               <div className="rays" />
               {Array.from({ length: 14 }, (_, i) => <i key={`s${i}`} className="streamer" style={{ left: `${(i * 7.3) % 100}%`, animationDelay: `${(i % 7) * 0.25}s`, background: ['#ee6a4c', '#f2b441', '#9ed9cb', '#afcbea'][i % 4] }} />)}
               {confetti.map((c, i) => <i key={i} className="confetti" style={{ left: `${c.x}%`, background: c.c, animationDuration: `${c.d}s`, animationDelay: `${c.dl}s`, ['--r' as string]: `${c.r}deg` }} />)}
+              {big && confetti.slice(0, 48).map((c, i) => <i key={`r${i}`} className="confetti" style={{ left: `${(c.x + 7) % 100}%`, background: c.c, animationDuration: `${c.d + 0.6}s`, animationDelay: `${c.dl + 0.4}s`, ['--r' as string]: `${-c.r}deg` }} />)}
               {bursts.map((b, i) => (
                 <span key={i} className="firework" style={{ left: `${b.x}%`, top: `${b.y}%`, animationDelay: `${0.3 + i * 0.33}s` }}>
                   {Array.from({ length: 18 }, (_, j) => <b key={j} style={{ ['--a' as string]: `${j * 20}deg`, background: ['#ee6a4c', '#f2b441', '#afcbea'][(i + j) % 3] }} />)}
@@ -112,6 +124,7 @@ export default function Conjure({ lang, say, award }: Props) {
               {!reduced() && ['tl', 'tr', 'bl', 'br', 'tm', 'bm'].map((p) => <span key={p} className={`sparkle ${p}`} aria-hidden="true">✦</span>)}
             </div>
             <figcaption>{lang === 'en' ? 'His Supreme Idrisness' : '至高のIdris様'}</figcaption>
+            {big && <p className="summon-verified">{sudoText.rootExtra.idris[lang]}</p>}
           </figure>
           <p className="summon-hint">{lang === 'en' ? 'Tap or press Escape to dismiss' : 'タップかEscapeで閉じる'}</p>
         </div>

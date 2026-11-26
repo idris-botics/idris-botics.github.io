@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
 import data from '../content/jokes/narrators.json'
+import sudoText from '../content/jokes/sudo.json'
+import { isKeyboardDevice } from './device'
+import { sudoEverUsed } from './sudo/state'
 
 type L = { en: string; ja: string }
 type Narrator = { lines: L[]; after?: string }
@@ -28,6 +31,7 @@ export default function Narrators({ lang, found, say, award }: Props) {
   const lastInput = useRef(Date.now())
   const lastNarrator = useRef('')
   const lastAt = useRef(0)
+  const teased = useRef(0)
   const live = useRef({ lang, found, say, award })
   useEffect(() => { live.current = { lang, found, say, award } })
   const opened = useRef(0)
@@ -43,7 +47,7 @@ export default function Narrators({ lang, found, say, award }: Props) {
     const tick = (ms: number) => {
       t = window.setTimeout(() => {
         const { lang: lg, found: fd, say: sy, award: aw } = live.current
-        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew')
+        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe')
         if (!busy && Date.now() - lastAt.current > 15000) {
           const hour = new Date().getHours()
           const pools: { key: string; list: L[]; narrator: string }[] = []
@@ -53,6 +57,9 @@ export default function Narrators({ lang, found, say, award }: Props) {
           if (lg === 'ja') pools.push({ key: 'ja', list: CONTEXTS.ja, narrator: 'ja' })
           if (opened.current > 0) pools.push({ key: 'work', list: CONTEXTS.work, narrator: 'work' })
           if (matchMedia('(pointer: coarse)').matches) pools.push({ key: 'phone', list: CONTEXTS.phone, narrator: 'phone' })
+          // the pet robot lets slip that there is another way, until somebody with a keyboard has found it
+          // only now and then: at most twice a visit
+          if (teased.current < 2 && isKeyboardDevice() && !sudoEverUsed() && Math.random() < 0.25) pools.push({ key: 'sudo', list: sudoText.tease, narrator: 'sudo' })
           if (fd.length >= 4) pools.push({ key: 'all', list: CONTEXTS.all, narrator: 'all' })
           else if (fd.length >= 1) pools.push({ key: 'some', list: CONTEXTS.some, narrator: 'some' })
           let pick = pools.length && Math.random() < 0.6 ? pools[Math.floor(Math.random() * pools.length)] : null
@@ -73,6 +80,7 @@ export default function Narrators({ lang, found, say, award }: Props) {
             lastNarrator.current = pick.narrator
             lastAt.current = Date.now()
             if (pick.key === 'return') returnShown = true
+            if (pick.key === 'sudo') teased.current++
           }
         }
         tick(30000 + Math.random() * 25000)

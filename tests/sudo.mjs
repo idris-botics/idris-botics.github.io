@@ -1,0 +1,570 @@
+// The sudo console, end to end: where it exists, every hidden word with and without "sudo", the root versions, the teaching line,
+// "sudo estop" before and after it is earned, the reveal, Tab, the manual, the sandwich, the pretend wipe, reduced motion, save codes,
+// a tablet with a keyboard, and a touch-only phone where none of it exists. Usage: node tests/sudo.mjs [url]   (SHOTS=dir for screenshots)
+import { chromium, devices } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+import { enterChaos } from './enter-chaos.mjs'
+
+const base = process.argv[2] ?? 'http://localhost:5199/'
+const url = base + (base.includes('?') ? '&' : '?') + 'e2e=1'
+const SHOTS = process.env.SHOTS
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const ONLY = process.env.ONLY?.split(',')
+const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
+let bad = 0
+const check = (ok, msg) => { console.log(ok ? 'PASS' : 'FAIL', msg); if (!ok) bad++ }
+const errors = []
+
+const newPage = async (opts = {}) => {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], ...opts })
+  // the random interruptions have their own tests
+  await ctx.addInitScript(() => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1'); sessionStorage.setItem('cookie', '1'); sessionStorage.setItem('bugs', '1') } catch { /* ignore */ } })
+  const p = await ctx.newPage()
+  p.on('pageerror', (e) => errors.push(e.message))
+  await p.goto(url, { waitUntil: 'networkidle' })
+  return { ctx, p }
+}
+const wait = (p, ms) => p.waitForTimeout(ms)
+const seen = async (p, sel, ms = 6000) => { try { await p.locator(sel).first().waitFor({ state: 'attached', timeout: ms }); return true } catch { return false } }
+const gone = async (p, sel, ms = 6000) => { try { await p.waitForFunction((s) => !document.querySelector(s), sel, { timeout: ms }); return true } catch { return false } }
+const type = (p, s) => p.keyboard.type(s, { delay: 30 })
+const win = (p) => p.locator('.sudo-win')
+const openConsole = async (p) => { await p.locator('.sudo-live').waitFor({ state: 'attached' }); await p.evaluate(() => document.activeElement?.blur?.()); await type(p, 'sudo'); return seen(p, '.sudo-win', 5000) }
+const run = async (p, line) => { await p.locator('#sudo-input').fill(line); await p.keyboard.press('Enter') }
+const screenText = (p) => p.locator('.sudo-scroll').innerText()
+const settled = async (p) => { await wait(p, 1150); return screenText(p) }
+const lastOut = async (p) => (await p.locator('.sudo-scroll .sl').allInnerTexts()).join('\n')
+/** What screen readers were told: every line arrives there whole, at once. */
+const spoken = (p) => p.locator('.sudo-live').textContent()
+const found = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('chaos-progress') ?? '{"found":{}}').found))
+const counter = (p) => p.locator('.ach .btn').first().innerText().catch(() => '')
+const mode = (p) => p.evaluate(() => document.documentElement.dataset.mode)
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }) }
+const toCrawl = async (p) => { await p.getByRole('button', { name: 'Enter Chaos' }).click(); await p.getByRole('button', { name: 'Proceed', exact: true }).click(); await seen(p, '.crawl') }
+const finishCrawl = async (p) => { await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true }))); await p.getByRole('button', { name: 'OK', exact: true }).click() }
+const overlap = (p, a, c) => p.evaluate(([x, y]) => {
+  const r = document.querySelector(x)?.getBoundingClientRect(), s = document.querySelector(y)?.getBoundingClientRect()
+  return !!r && !!s && r.left < s.right && s.left < r.right && r.top < s.bottom && s.top < r.bottom
+}, [a, c])
+/** Is the middle of this element the thing a click would hit? */
+const reachable = (loc) => loc.evaluate((e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (e === t || e.contains(t)) })
+const chaosPage = async (opts) => { const x = await newPage(opts); await enterChaos(x.p); await gone(x.p, '.sudo-reveal', 8000); await wait(x.p, 900); return x }
+const section = async (name, fn) => {
+  if (ONLY && !ONLY.includes(name)) return
+  console.log(`--- ${name}`)
+  try { await fn() } catch (e) { check(false, `${name} threw: ${e.message.split('\n')[0]}`) }
+}
+
+await section('where', async () => {
+  const { ctx, p } = await newPage()
+  await type(p, 'sudo')
+  await wait(p, 900)
+  check((await win(p).count()) === 0, 'Calm: typing sudo does nothing')
+  await p.evaluate(() => document.querySelector('.peek')?.scrollIntoView())
+  await type(p, 'sudo')
+  await wait(p, 500)
+  check((await win(p).count()) === 0, 'Calm teaser: still nothing')
+  check(!/sudo/i.test(await p.locator('body').innerText()), 'Calm shows the word sudo nowhere')
+  await p.getByRole('button', { name: 'Enter Chaos' }).click()
+  check(await openConsole(p), 'first warning screen: typing sudo opens the console')
+  check(await p.evaluate(() => document.activeElement?.id === 'sudo-input'), 'the input is focused at once')
+  check((await p.locator('#sudo-input').inputValue()) === '', 'the "o" that opened it is not left in the input')
+  check(/Permissions console\.|victim|back door|Connected|terminal|root shell|Session|Permissions desk/i.test(await settled(p)), 'a welcome line on the first open')
+  check(await reachable(p.getByRole('button', { name: 'Proceed', exact: true })), 'the notice Proceed button stays clickable above the dim')
+  await run(p, 'coffee')
+  check(/lobby/.test(await settled(p)), 'a hidden word on the warning screens is answered, not run')
+  await run(p, 'estop')
+  check(/needs permission\. Try sudo\./.test(await settled(p)), 'plain estop gets the nudge')
+  await run(p, 'sudo estop')
+  await wait(p, 300)
+  check(/victim is not in the sudoers file\. This incident will be reported\./.test(await spoken(p)), 'sudo estop before the unlock: refused in sudoers style')
+  check(!/It will not be\. Probably\./.test(await spoken(p)), 'the aside has not arrived yet')
+  await wait(p, 1700)
+  check(/\(It will not be\. Probably\.\)/.test(await screenText(p)), 'and one second later: (It will not be. Probably.)')
+  check((await win(p).count()) === 1, 'a refusal leaves the window open')
+  await p.keyboard.press('Escape')
+  await wait(p, 300)
+  check((await win(p).count()) === 0 && (await p.locator('.gate').count()) === 1, 'Escape closes the console only; the warning screen stays')
+  await openConsole(p)
+  check(/sudoers/.test(await screenText(p)), 'reopening shows this visit history, not a new welcome')
+  check((await p.locator('input[type=password]').count()) === 0, 'no password field anywhere')
+  await ctx.close()
+})
+
+await section('plain', async () => {
+  const cases = [
+    ['coffee', '.coffee-brew, .coffee-flood', '.coffee-flood.root', 'coffee'],
+    ['roll', 'html.rolling', '.rick-big', 'roll'],
+    ['omae', '.clip', '.nani-storm', 'omae'],
+    ['cat', '.clip', '.sc-ears', 'cat'],
+    ['idris', '.summon', '.summon-root', 'idris'],
+    ['cookie', '.cookie', '.cookie-storm', null],
+  ]
+  for (const [word, effect, rootOnly, ach] of cases) {
+    const { ctx, p } = await chaosPage()
+    await type(p, word)
+    check(await seen(p, effect), `plain "${word}" typed on the page still works`)
+    await wait(p, word === 'coffee' ? 3200 : 700)
+    check((await p.locator(rootOnly).count()) === 0, `plain "${word}" does not get the root version`)
+    if (ach) check((await found(p)).includes(ach), `plain "${word}" still awards it`)
+    await ctx.close()
+  }
+})
+
+await section('nudge', async () => {
+  const { ctx, p } = await chaosPage()
+  const said = []
+  await p.exposeFunction('heard', (t) => said.push(t))
+  await p.evaluate(() => { let last = ''; new MutationObserver(() => { const t = document.querySelector('.toast span')?.textContent ?? ''; if (t && t !== last) { last = t; window.heard(t) } }).observe(document.body, { childList: true, subtree: true, characterData: true }) })
+  await type(p, 'coffee')
+  await wait(p, 14000)
+  const teach = () => said.filter((t) => /without permission/.test(t)).length
+  check(teach() === 1, `the first plain trigger teaches sudo once (${teach()})`)
+  await type(p, 'coffee')
+  await wait(p, 9000)
+  check(teach() === 1, 'and never again this visit')
+  await ctx.close()
+  const again = await chaosPage()
+  await again.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 1, words: [] })))
+  await again.p.reload({ waitUntil: 'networkidle' }); await enterChaos(again.p); await wait(again.p, 1200)
+  await type(again.p, 'coffee')
+  await wait(again.p, 12000)
+  check(!/without permission/.test(await again.p.locator('body').innerText()), 'somebody who has used sudo before is not taught')
+  await again.ctx.close()
+})
+
+await section('words', async () => {
+  const effects = {
+    moon: ['html.all-visible'], roll: ['.rick.rick-big'], omae: ['.nani-storm', '.clip'], coffee: ['.coffee-flood.root'],
+    cat: ['.clip', '.scout-dock .sc-ears'], idris: ['.summon.summon-root', '.summon-verified'], cookie: ['.cookie-storm', '.cookie'],
+  }
+  for (const [word, sels] of Object.entries(effects)) {
+    for (const line of [word, `sudo ${word}`]) {
+      const { ctx, p } = await chaosPage()
+      await openConsole(p)
+      await run(p, line)
+      await wait(p, 120)
+      const printed = (await spoken(p)).includes('exit 0')
+      check(await gone(p, '.sudo-win', 3500), `"${line}": the window leaves by itself`)
+      for (const sel of sels) check(await seen(p, sel, 9000), `"${line}" in the console: ${sel}`)
+      if (word === 'roll') {
+        await wait(p, 700)
+        const off = await p.evaluate(() => [...document.querySelectorAll('.rick-dancer')].filter((e) => { const r = e.getBoundingClientRect(); const v = document.querySelector('.rick-box').getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || (r.left < v.right && v.left < r.right && r.top < v.bottom && v.top < r.bottom) }).length)
+        check((await p.locator('.rick-dancer').count()) === 2 && off === 0, `"${line}": both dancers are on screen, beside the video`)
+      }
+      check(printed, `"${line}" prints a one-line result first`)
+      await ctx.close()
+    }
+  }
+})
+
+await section('console', async () => {
+  const { ctx, p } = await chaosPage()
+  await openConsole(p)
+  await run(p, 'help')
+  let t = await settled(p)
+  check(/whoami/.test(t) && !/\b(coffee|omae|cookie|moon|cat|roll|estop)\b/i.test(await p.locator('.sudo-scroll .sl-man').allInnerTexts().then((a) => a.join('\n'))), 'help explains and names no secret')
+  await run(p, 'whoami')
+  t = await settled(p)
+  check(/victim, 1 of 8 secrets found/.test(t) && /achievements: 1\/28/.test(t), 'whoami: secrets and the achievements counter')
+  await run(p, 'ls')
+  check(/estop/.test(await settled(p)), 'ls lists what has been found')
+  // Tab
+  const tried = []
+  for (const stem of ['c', 'co', 'cof', 'ro', 'om', 'id', 'mo', 'ca', 'coo']) { await p.locator('#sudo-input').fill(stem); await p.keyboard.press('Tab'); tried.push(await p.locator('#sudo-input').inputValue()); if (!(await p.evaluate(() => document.activeElement?.id === 'sudo-input'))) await p.locator('#sudo-input').focus() }
+  check(!tried.some((v) => ['coffee', 'cat', 'cookie', 'roll', 'omae', 'idris', 'moon'].includes(v)), `Tab completes no unfound word (${tried.join(',')})`)
+  check(!/\b(coffee|cookie|omae|roll|moon)\b/.test(await p.locator('.sudo-scroll .sl-man').allInnerTexts().then((a) => a.join('\n'))), 'and lists none')
+  await p.locator('#sudo-input').fill('est'); await p.keyboard.press('Tab')
+  check((await p.locator('#sudo-input').inputValue()) === 'estop', 'Tab completes a found one')
+  await p.locator('#sudo-input').fill('')
+  await run(p, 'coffe')
+  t = await settled(p)
+  check(/bash: coffe: command not found/.test(t) && /coffe: so close the beans are crying\./.test(t), 'near miss: command not found, and the beans are crying')
+  await run(p, 'rol')
+  check(!/\broll\b/.test((await settled(p)).split('rol: command not found')[1] ?? 'roll'), 'a near miss never reveals the word')
+  const cold = new Set()
+  for (let i = 0; i < 10; i++) { await run(p, `zzqx${i}`); await wait(p, 40) }
+  await wait(p, 1100)
+  const lines = await p.locator('.sudo-scroll .sl').allInnerTexts()
+  lines.forEach((l, i) => { if (/zzqx\d: command not found/.test(l)) cold.add(lines[i + 1]) })
+  check(cold.size === 10, `ten wrong words, ten different replies (${cold.size})`)
+  await p.keyboard.press('ArrowUp')
+  check((await p.locator('#sudo-input').inputValue()) === 'zzqx9', 'up arrow brings back the last command')
+  await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowDown')
+  check((await p.locator('#sudo-input').inputValue()) === '', 'down arrow returns to an empty line')
+  await run(p, 'whoami'); await run(p, 'sudo !!')
+  t = await settled(p)
+  check(/victim@idris\.portfolio:~\$ whoami[\s\S]*victim, 1 of 8/.test(t.split('sudo !!').pop() ?? ''), '"sudo !!" repeats the last command, with a robot line')
+  check((await p.locator('.sudo-scroll .sl').count()) <= 50, 'the scrollback keeps 50 lines')
+  await run(p, 'sudo -l')
+  await wait(p, 300)
+  t = await screenText(p)
+  check(/SUDO\(1\)\s+Chaos Programmer's Manual/.test(t) && /NAME/.test(t) && /SYNOPSIS/.test(t) && /victim \(sudoers\)/.test(t) && /SEE ALSO/.test(t) && /\(\?\?\)\(1\)/.test(t), 'sudo -l shows the manual')
+  check(!/\b(coffee|omae|cookie)\(1\)/.test(t), 'the manual names no unfound word under SEE ALSO')
+  await shot(p, 'man-page')
+  const sizes = await p.evaluate(() => [...document.querySelectorAll('.sudo-win *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize)))
+  check(sizes.length > 10 && Math.min(...sizes) >= 16, `console text is at least 16 px (${Math.min(...sizes)})`)
+  check(await p.evaluate(() => [...document.querySelectorAll('.sudo-win *')].filter((e) => e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY)).length === 1), 'one scroll pane')
+  check((await p.locator('.sudo-live[aria-live=polite]').innerText({ timeout: 500 }).catch(() => '') ).includes('SEE ALSO') || (await p.locator('.sudo-live').textContent()).includes('SEE ALSO'), 'what the console prints is announced to screen readers')
+  check((await p.locator('input[type=password]').count()) === 0 && (await p.locator('.sudo-win input').count()) === 1, 'one ordinary text input, no password field')
+  const attrs = await p.locator('#sudo-input').evaluate((e) => [e.type, e.getAttribute('autocomplete'), e.getAttribute('autocapitalize'), e.getAttribute('spellcheck')])
+  check(JSON.stringify(attrs) === JSON.stringify(['text', 'off', 'off', 'false']), `input attributes (${attrs})`)
+  const xb = await p.locator('.sudo-x').boundingBox()
+  check(xb.width >= 44 && xb.height >= 44, 'the close button is 44 px')
+  // the page behind ignores clicks; Restore order stays on top
+  check(await reachable(p.getByRole('button', { name: 'Restore order' })), 'Restore order is not covered or dimmed')
+  const cv = p.locator('a[download]').first()
+  check(!(await reachable(cv)), 'the page behind ignores clicks while the console is open')
+  await p.mouse.click(20, 500)
+  check((await win(p).count()) === 1, 'clicking the dim does nothing')
+  // typing with focus elsewhere must not reach the page
+  await p.locator('.sudo-x').focus()
+  await type(p, 'idris')
+  await wait(p, 500)
+  check((await p.locator('.summon').count()) === 0, 'the page word buffer is paused while the console is open')
+  // drag, and the position resets
+  await wait(p, 450)
+  const before = await win(p).boundingBox()
+  await p.mouse.move(before.x + before.width / 2, before.y + 22); await p.mouse.down(); await p.mouse.move(before.x + before.width / 2 + 220, before.y + 90, { steps: 8 }); await p.mouse.up()
+  const moved = await win(p).boundingBox()
+  check(Math.abs(moved.x - before.x - 220) < 6, 'the window drags by its title bar')
+  await shot(p, 'console')
+  await run(p, 'clear')
+  await wait(p, 200)
+  check((await p.locator('.sudo-scroll .sl').count()) === 0, 'clear empties the scrollback')
+  await run(p, 'exit')
+  check(await gone(p, '.sudo-win', 2000), 'exit closes the window')
+  check(await seen(p, '.toast', 3000), 'with a robot line')
+  await openConsole(p)
+  await wait(p, 450)
+  const reset = await win(p).boundingBox()
+  check(Math.abs(reset.x - before.x) < 3 && Math.abs(reset.y - before.y) < 3, 'position resets on each open')
+  check(Math.abs(reset.y - 900 * 0.12) < 6 && Math.abs(reset.width - 560) < 3 && reset.height <= 900 * 0.6 + 1, `12vh from the top, 560 wide, at most 60vh (${Math.round(reset.y)}, ${Math.round(reset.width)}, ${Math.round(reset.height)})`)
+  await p.keyboard.press('Escape')
+  await wait(p, 300)
+  check((await mode(p)) === 'chaos', 'Escape closes the console without leaving Chaos')
+  await ctx.close()
+})
+
+await section('bubble', async () => {
+  for (const [w, h] of [[1280, 720], [1440, 900], [1024, 640]]) {
+    const { ctx, p } = await chaosPage({ viewport: { width: w, height: h } })
+    await openConsole(p)
+    for (let i = 0; i < 20; i++) await run(p, 'help')
+    await p.evaluate(() => dispatchEvent(new CustomEvent('portfolio:say', { detail: { text: 'There is a word that makes me take you seriously. It is not please. And here is a long tail on it.', ms: 6000 } })))
+    await wait(p, 600)
+    check((await p.locator('.toast').count()) === 1 && !(await overlap(p, '.toast', '.sudo-win')), `${w}x${h}: the robot bubble does not overlap the window`)
+    check(!(await overlap(p, '.sudo-win', '.site-header .chaos-btn')), `${w}x${h}: the window does not cover Restore order`)
+    await ctx.close()
+  }
+})
+
+await section('estop', async () => {
+  const { ctx, p } = await newPage()
+  await toCrawl(p)
+  check(!/sudo/i.test(await p.locator('.crawl').innerText()), 'no hint in the crawl before the unlock')
+  await openConsole(p)
+  await run(p, 'sudo estop')
+  await wait(p, 600)
+  check(/sudoers/.test(await screenText(p)) && (await p.locator('.crawl[data-halted]').count()) === 0, 'refused during the crawl before the unlock')
+  await p.keyboard.press('Escape')
+  await finishCrawl(p)
+  check(await seen(p, '.sudo-reveal', 3000), 'Proceed at the end of the crawl: the reveal plays')
+  const t0 = Date.now()
+  check((await p.locator('.sudo-reveal input, .sudo-reveal textarea, .sudo-reveal [contenteditable]').count()) === 0, 'the reveal has no input of any kind')
+  await wait(p, 3400)
+  check(await p.locator('.sr-stamp').isVisible(), 'the ACCESS GRANTED stamp slams on')
+  await wait(p, 1500)
+  const rv = await p.locator('.sudo-reveal').innerText()
+  check(['sudo estop', 'Checking credentials...', 'survived 1 (one) warning crawl', 'added to the sudoers file', 'has NOT been reported', 'I am a robot, not a cop', 'Survived the crawl'].every((s) => rv.includes(s)), 'every line, the robot and the achievement toast')
+  await shot(p, 'reveal')
+  check(!(await overlap(p, '.sr-stack', '.gate-card .gate-actions')), 'the reveal does not cover the buttons')
+  check(!(await overlap(p, '.sr-stack', '.gate-card h2')), 'nor the question: it has stepped down out of the way')
+  check(await gone(p, '.sudo-reveal', 4000), 'it closes by itself')
+  check(Date.now() - t0 < 7200, `within 6 s (${Date.now() - t0} ms including checks)`)
+  check((await found(p)).includes('survived-crawl'), '"Survived the crawl" is unlocked')
+  // come back
+  await p.keyboard.press('Escape')
+  await toCrawl(p)
+  await wait(p, 700)
+  check(/Seen this before\? Type sudo estop\./.test(await p.locator('.crawl').innerText()), 'the next crawl opens with the hint')
+  check((await p.locator('.crawl-inner > :first-child').innerText()).includes('sudo estop'), 'as its first line')
+  // typed straight on the page: no Enter needed
+  await type(p, 'sudo estop')
+  check(await seen(p, '.crawl[data-halted]', 3000), '"sudo estop" typed on the page stops the crawl')
+  await wait(p, 1600)
+  check((await p.locator('.sudo-reveal').count()) === 0, 'no second reveal')
+  check((await p.locator('.gate .crawl').count()) === 1 && (await p.locator('.gate-card').count()) === 0, 'it stops at Proceed and goes no further')
+  const proceed = p.getByRole('button', { name: 'Proceed', exact: true })
+  check(await proceed.isVisible() && (await p.getByRole('button', { name: 'OK', exact: true }).count()) === 0, 'Proceed is there')
+  check(/E-STOP engaged\. All warnings halted\. I was not done\./.test(await p.locator('.gate').innerText()), 'the robot: E-STOP engaged')
+  await proceed.click()
+  let asked = 0
+  for (let i = 0; i < 12 && (await p.locator('.gate').count()); i++) {
+    const q = await p.locator('.gate-card h2').innerText()
+    asked++
+    await p.locator(/final question/i.test(q) ? '.gate .gate-actions button:not(.chaos-btn)' : '.gate .gate-actions .chaos-btn').last().click()
+    await wait(p, 80)
+  }
+  check(asked === 7, `the questions still play, all of them (${asked})`)
+  await ctx.close()
+  for (const spelling of ['sudo_estop', 'sudo-estop']) {
+    const x = await newPage()
+    await x.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 0, words: [] })))
+    await toCrawl(x.p)
+    await type(x.p, spelling)
+    check(await seen(x.p, '.crawl[data-halted]', 3000), `"${spelling}" typed on the page works too`)
+    await x.ctx.close()
+  }
+  const y = await newPage()
+  await y.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 0, words: [] })))
+  await toCrawl(y.p)
+  await type(y.p, 'estop')
+  await wait(y.p, 400)
+  check(/needs permission/.test(await y.p.locator('.gate').innerText()) && (await y.p.locator('.crawl[data-halted]').count()) === 0, 'plain "estop" on the page: only the nudge')
+  await openConsole(y.p)
+  await run(y.p, 'estop')
+  check((await y.p.locator('.crawl[data-halted]').count()) === 0, 'plain "estop" in the console stops nothing')
+  await run(y.p, 'sudo estop')
+  check(await seen(y.p, '.crawl[data-halted]', 2000), '"sudo estop" in the console stops it')
+  await y.ctx.close()
+})
+
+await section('proceed-open', async () => {
+  const { ctx, p } = await newPage()
+  await p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 0, words: [] })))
+  await toCrawl(p)
+  await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true })))
+  await openConsole(p)
+  const ok = p.getByRole('button', { name: 'OK', exact: true })
+  check(await reachable(ok), 'the button at the end of the crawl stays above the dim')
+  await ok.click()
+  check(await gone(p, '.sudo-win', 2000), 'pressing it with the console open: the console leaves with the crawl')
+  check((await p.locator('.gate-card').count()) === 1, 'and the questions begin')
+  await ctx.close()
+})
+
+await section('reveal-skip', async () => {
+  for (const how of ['Escape', 'tap']) {
+    const { ctx, p } = await newPage()
+    await toCrawl(p)
+    await finishCrawl(p)
+    await seen(p, '.sr-stack', 3000)
+    if (how === 'tap') await p.locator('.sr-stack').click(); else await p.keyboard.press('Escape')
+    check(await gone(p, '.sudo-reveal', 1500), `the reveal is skipped by ${how}`)
+    check((await p.locator('.gate-card').count()) === 1, `and ${how} does nothing else`)
+    await ctx.close()
+  }
+})
+
+await section('achievements', async () => {
+  const { ctx, p } = await chaosPage()
+  for (let i = 0; i < 3; i++) {
+    await openConsole(p); await run(p, 'make me a sandwich'); await wait(p, 2900)
+    if (i === 0) {
+      check(/Here is a sandwich\. It is made of 8 bits\./.test(await screenText(p)) && (await p.locator('.sudo-sandwich').count()) === 1, 'the sandwich arrives')
+      check((await found(p)).includes('snack'), '"Snack time"')
+      await shot(p, 'sandwich')
+    }
+    await run(p, 'clear'); await p.keyboard.press('Escape'); await wait(p, 300)
+  }
+  check((await found(p)).includes('root'), '"Root access" after three successful sudo commands')
+  await p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 9, words: ['moon', 'roll', 'omae', 'coffee', 'cat', 'cookie'] })))
+  await p.reload({ waitUntil: 'networkidle' }); await enterChaos(p); await wait(p, 900)
+  check(!(await found(p)).includes('sudomaster'), 'six of seven words is not Sudo master')
+  await openConsole(p); await run(p, 'sudo idris'); await wait(p, 2500)
+  check((await found(p)).includes('sudomaster'), '"Sudo master" with the last one')
+  await ctx.close()
+})
+
+await section('wipe', async () => {
+  const spy = () => {
+    window.__wiped = []
+    for (const k of ['removeItem', 'clear']) { const f = Storage.prototype[k]; Storage.prototype[k] = function (...a) { window.__wiped.push(`${k} ${a.join(',')}`); return f.apply(this, a) } }
+    const d = indexedDB.deleteDatabase.bind(indexedDB); indexedDB.deleteDatabase = (n) => { window.__wiped.push(`deleteDatabase ${n}`); return d(n) }
+  }
+  for (const [label, opts] of [['desktop', {}], ['small desktop', { viewport: { width: 900, height: 600 } }]]) {
+    const { ctx, p } = await chaosPage(opts)
+    await p.evaluate(() => { localStorage.setItem('keep-me', 'yes'); sessionStorage.setItem('keep-me', 'yes') })
+    await p.evaluate(spy)
+    const before = await p.evaluate(() => ({ local: Object.keys(localStorage).sort(), cookie: document.cookie, y: scrollY }))
+    const reqs = []; p.on('request', (r) => { if (r.method() !== 'GET' || !['image', 'media', 'font', 'script', 'stylesheet'].includes(r.resourceType())) reqs.push(`${r.method()} ${r.url()}`) })
+    await openConsole(p)
+    await run(p, 'sudo rm -rf /')
+    const t0 = Date.now()
+    check(await gone(p, '.sudo-win', 1500) && (await seen(p, '.wipe', 1500)), `${label}: the console closes and the pretend wipe takes over`)
+    const cancel = p.getByRole('button', { name: 'CANCEL' })
+    const cb = await cancel.boundingBox()
+    check(cb.height >= 44 && cb.width >= 44 && (await reachable(cancel)), `${label}: a big CANCEL, on the page`)
+    check(await p.evaluate(() => document.activeElement?.classList.contains('wipe-cancel')), `${label}: CANCEL has keyboard focus`)
+    await wait(p, 2200)
+    check(/free time/.test(await p.locator('.wipe').innerText()) && /just kidding/.test(await p.locator('.wipe').innerText()), `${label}: the silly list`)
+    await shot(p, label === 'desktop' ? 'wipe-countdown' : 'wipe-countdown-small')
+    await wait(p, Math.max(0, 4000 - (Date.now() - t0)))
+    check(await p.evaluate(() => document.documentElement.classList.contains('all-visible')), `${label}: the page falls`)
+    check(await reachable(cancel), `${label}: CANCEL is still there while it falls`)
+    check(await reachable(p.getByRole('button', { name: 'Restore order' })), `${label}: Restore order stays put`)
+    await shot(p, label === 'desktop' ? 'wipe-falling' : 'wipe-falling-small')
+    check(await gone(p, '.wipe', 4000), `${label}: the show ends`)
+    check(Date.now() - t0 < 7000, `${label}: all back within about 6 s (${Date.now() - t0} ms)`)
+    check(await p.waitForFunction(() => !document.documentElement.classList.contains('all-visible'), null, { timeout: 2000 }).then(() => true).catch(() => false), `${label}: every piece is put back`)
+    await wait(p, 600)
+    const left = await p.evaluate(() => [...document.querySelectorAll('main *, footer *')].filter((e) => /translate\(.*rotate\(/.test(e.style.transform)).length)
+    check(left === 0 && (await p.evaluate(() => document.body.style.overflow)) !== 'hidden', `${label}: nothing is left lying about, and the page scrolls`)
+    for (const sel of ['#pid', '#about .about-p', 'a[download]', '#contact a[href^="mailto"]']) {
+      await p.locator('.toast-x').click({ timeout: 300 }).catch(() => {})
+      const el = p.locator(sel).first()
+      await el.evaluate((e) => e.scrollIntoView({ behavior: 'instant', block: 'center' })); await wait(p, 700)
+      check(await reachable(el), `${label}: ${sel} is reachable again`)
+    }
+    const after = await p.evaluate(() => ({ local: Object.keys(localStorage).sort(), cookie: document.cookie, wiped: window.__wiped, keep: [localStorage.getItem('keep-me'), sessionStorage.getItem('keep-me')] }))
+    check(after.wiped.length === 0 && after.keep.join() === 'yes,yes' && before.local.every((k) => after.local.includes(k)), `${label}: no storage is cleared or removed (${after.wiped.join('; ')})`)
+    check(reqs.length === 0, `${label}: nothing is sent or fetched but pictures and the like (${reqs.slice(0, 3).join(' ')})`)
+    check((await found(p)).includes('rootkit'), `${label}: "Rootkit, but friendly"`)
+    await ctx.close()
+  }
+  for (const [label, wait1, how] of [['during the countdown', 1500, 'click'], ['during the fall', 3700, 'click'], ['by keyboard', 1500, 'Enter'], ['by Escape', 2000, 'Escape']]) {
+    const { ctx, p } = await chaosPage()
+    await openConsole(p); await run(p, 'rm -rf *'); await seen(p, '.wipe', 2000)
+    await wait(p, wait1)
+    if (how === 'click') await p.getByRole('button', { name: 'CANCEL' }).click()
+    else await p.keyboard.press(how)
+    check(await gone(p, '.wipe', 700), `cancel ${label}: it really cancels`)
+    await wait(p, 4500)
+    check((await mode(p)) === 'chaos' && !(await p.evaluate(() => document.documentElement.classList.contains('all-visible'))), `cancel ${label}: nothing falls afterwards, and Chaos is still on`)
+    await ctx.close()
+  }
+  const m = await chaosPage()
+  await openConsole(m.p); await run(m.p, 'rm -rf /'); await wait(m.p, 3600)
+  await m.p.locator('.moon').click()
+  await wait(m.p, 4500)
+  check((await m.p.locator('.pile-note').count()) === 0 && !(await m.p.evaluate(() => document.documentElement.classList.contains('all-visible'))), 'the Moon pressed during the wipe does not start a second collapse')
+  await m.p.locator('.moon').click()
+  await wait(m.p, 700)
+  await openConsole(m.p); await run(m.p, 'rm -rf /')
+  await wait(m.p, 500)
+  check(/waits its turn/.test(await spoken(m.p)) && (await m.p.locator('.wipe').count()) === 0, 'and while the Moon has the page falling, the wipe waits its turn')
+  await m.ctx.close()
+  const x = await chaosPage()
+  await openConsole(x.p); await run(x.p, 'rm -rf /'); await wait(x.p, 3600)
+  await x.p.getByRole('button', { name: 'Restore order' }).click()
+  await wait(x.p, 2500)
+  check((await mode(x.p)) === 'calm' && !(await x.p.evaluate(() => document.documentElement.classList.contains('all-visible'))) && (await x.p.evaluate(() => document.body.style.overflow)) !== 'hidden', 'Restore order in the middle of the fall puts everything back')
+  await x.ctx.close()
+})
+
+await section('reduced', async () => {
+  const { ctx, p } = await newPage({ reducedMotion: 'reduce' })
+  await toCrawl(p)
+  await p.getByRole('button', { name: 'OK', exact: true }).click()
+  await seen(p, '.sr-stack', 3000)
+  await wait(p, 3500)
+  check((await p.locator('.sr-confetti').count()) === 0 && (await p.locator('.sr-stack.slam').count()) === 0, 'reduced motion: no confetti, no shake')
+  await gone(p, '.sudo-reveal', 4000)
+  await p.keyboard.press('Escape')
+  await enterChaos(p).catch(async () => {})
+  await ctx.close()
+  const x = await newPage({ reducedMotion: 'reduce' })
+  await x.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 0, words: [] })))
+  await x.p.getByRole('button', { name: 'Enter Chaos' }).click(); await x.p.getByRole('button', { name: 'Proceed', exact: true }).click()
+  await openConsole(x.p)
+  check((await x.p.locator('.sudo-win').evaluate((e) => getComputedStyle(e).animationName)) === 'sudo-fade', 'reduced motion: the window fades in')
+  await run(x.p, 'zzz')
+  check((await x.p.locator('.sudo-frame').evaluate((e) => getComputedStyle(e).animationName)) === 'none', 'reduced motion: no shake on a wrong word')
+  await x.p.keyboard.press('Escape')
+  await x.p.getByRole('button', { name: 'OK', exact: true }).click()
+  for (let i = 0; i < 9 && (await x.p.locator('.gate').count()); i++) { const q = await x.p.locator('.gate-card h2').innerText(); await x.p.locator(/final question/i.test(q) ? '.gate .gate-actions button:not(.chaos-btn)' : '.gate .gate-actions .chaos-btn').last().click(); await wait(x.p, 80) }
+  await wait(x.p, 1500)
+  await openConsole(x.p); await run(x.p, 'rm -rf /')
+  await wait(x.p, 4000)
+  check((await x.p.locator('.wipe').count()) === 1 && !(await x.p.evaluate(() => document.documentElement.classList.contains('all-visible'))), 'reduced motion: the wipe is words only, nothing falls')
+  check(await gone(x.p, '.wipe', 3500), 'and it ends')
+  await x.ctx.close()
+})
+
+await section('savecode', async () => {
+  const a = await chaosPage()
+  await a.p.locator('.hb-btn').click(); await a.p.getByRole('button', { name: 'Save progress' }).click()
+  const code = await a.p.getByLabel('Your save code').inputValue()
+  await a.ctx.close()
+  const { ctx, p } = await newPage()
+  await p.keyboard.type('chaos', { delay: 40 }) // the owner's way in: no crawl, so nothing is earned on the way
+  await wait(p, 2500)
+  check(!(await found(p)).includes('survived-crawl'), 'a fresh browser has not survived anything')
+  await p.locator('.hb-btn').click(); await p.getByRole('button', { name: 'Restore progress' }).click()
+  await p.getByLabel('Paste a save code').fill(code); await p.getByRole('button', { name: 'Restore', exact: true }).click()
+  await wait(p, 500)
+  await p.getByRole('button', { name: 'Restore order' }).click(); await wait(p, 1500)
+  await toCrawl(p)
+  await wait(p, 700)
+  check(/Type sudo estop/.test(await p.locator('.crawl').innerText()), 'restoring a save code brings the estop unlock (hint)')
+  await type(p, 'sudo estop')
+  check(await seen(p, '.crawl[data-halted]', 3000), 'and sudo estop works')
+  await ctx.close()
+})
+
+await section('narrow', async () => {
+  const { ctx, p } = await chaosPage({ viewport: { width: 390, height: 700 } }) // a narrow window on a computer
+  await openConsole(p); await run(p, 'sudo -l'); await wait(p, 400)
+  const m = await p.evaluate(() => ({ min: Math.min(...[...document.querySelectorAll('.sudo-win *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))), over: document.querySelector('.sudo-scroll').scrollWidth - document.querySelector('.sudo-scroll').clientWidth, w: document.querySelector('.sudo-win').getBoundingClientRect() }))
+  check(m.min >= 14, `390 px wide: text at least 14 px (${m.min})`)
+  check(m.over <= 1 && m.w.left >= 0 && m.w.right <= 390, '390 px wide: nothing runs off sideways')
+  await shot(p, 'narrow-man')
+  await ctx.close()
+})
+
+await section('ja', async () => {
+  const { ctx, p } = await newPage()
+  await p.goto(url + '&lang=ja', { waitUntil: 'networkidle' })
+  await p.getByRole('button', { name: 'カオスに入る' }).click()
+  await openConsole(p); await run(p, 'sudo -l'); await wait(p, 400)
+  check(/カオス・プログラマーズ・マニュアル/.test(await screenText(p)), 'Japanese: the manual is in Japanese')
+  await shot(p, 'man-ja')
+  await ctx.close()
+})
+
+await section('tablet', async () => {
+  const { ctx, p } = await newPage({ ...devices['iPad (gen 7)'], permissions: [] })
+  await p.getByRole('button', { name: 'Enter Chaos' }).tap()
+  await p.locator('.sudo-live').waitFor({ state: 'attached' }) // the console's code has arrived
+  await type(p, 'sudo')
+  check(await seen(p, '.sudo-win', 4000), 'a tablet with a keyboard that types sudo gets the console')
+  await ctx.close()
+})
+
+await section('phone', async () => {
+  for (const name of ['iPhone 13', 'Pixel 7']) {
+    const { ctx, p } = await newPage({ ...devices[name], permissions: [] })
+    await p.getByRole('button', { name: 'Enter Chaos' }).tap()
+    await type(p, 'sudo')
+    await wait(p, 700)
+    check((await win(p).count()) === 0, `${name}: "sudo" does nothing on the warning screen`)
+    await p.getByRole('button', { name: 'Proceed', exact: true }).tap()
+    await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true })))
+    check(!/sudo/i.test(await p.locator('.gate').innerText()), `${name}: the crawl never says sudo`)
+    await p.getByRole('button', { name: 'OK', exact: true }).tap()
+    await wait(p, 1500)
+    check((await p.locator('.sudo-reveal').count()) === 0, `${name}: no reveal`)
+    for (let i = 0; i < 9 && (await p.locator('.gate').count()); i++) { const q = await p.locator('.gate-card h2').innerText(); await p.locator(/final question/i.test(q) ? '.gate .gate-actions button:not(.chaos-btn)' : '.gate .gate-actions .chaos-btn').last().tap(); await wait(p, 120) }
+    await wait(p, 2000)
+    await type(p, 'sudo')
+    await wait(p, 600)
+    check((await win(p).count()) === 0, `${name}: "sudo" does nothing in Chaos`)
+    await type(p, 'coffee')
+    check(await seen(p, '.coffee-brew, .coffee-flood'), `${name}: the hidden words work as before`)
+    await wait(p, 14000)
+    await p.locator('.corner-fab').tap()
+    await p.locator('.ach .btn').first().tap()
+    check(/1\/23/.test(await counter(p)), `${name}: the counter is x/23, as before (${await counter(p)})`)
+    check(!/sudo/i.test(await p.evaluate(() => document.body.innerText)), `${name}: no sudo text anywhere on the screen`)
+    check((await p.locator('.cmd-chips button').allInnerTexts()).join() === 'cat,idris,coffee,cookie,roll', `${name}: the command box chips are unchanged`)
+    check(!(await found(p)).includes('survived-crawl'), `${name}: no new achievement`)
+    await shot(p, `phone-${name.replace(/\W+/g, '-')}`)
+    await ctx.close()
+  }
+})
+
+check(errors.length === 0, `no page errors (${[...new Set(errors)].join(' | ')})`)
+console.log(bad ? `${bad} FAILED` : 'ALL PASSED')
+await b.close()
+process.exit(bad ? 1 : 0)

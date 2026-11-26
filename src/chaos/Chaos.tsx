@@ -1,6 +1,6 @@
 // Lazy chunk: loaded ONLY after the CHAOS button is pressed (Calm downloads none of this).
 // Every gag is registered through the scheduler (guide §22.8) and can be disabled in config.ts.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Matter from 'matter-js'
 import HintBot from './HintBot'
 import CornerMenu from './CornerMenu'
@@ -36,9 +36,16 @@ import { Countdown } from './Countdown'
 import RemixFlush from './RemixFlush'
 import { bumpRemixRuns, endsWithWord, makeRemixMap, remixEnabled, remixRuns, remixUnlocked, setRemix, unlockRemix, type RemixWord } from './remix'
 import CommandBox from './CommandBox'
-import { ACH_NAMES, ACH_TOTAL } from './secretsRegistry'
+import { ACH_NAMES, foundFor, totalFor } from './secretsRegistry'
+import { useKeyboardDevice } from './device'
+import { resetSudoRun } from './sudo/state'
+import sudoText from '../content/jokes/sudo.json'
+import Wipe from './Wipe'
 
 const on = (g: GagId) => chaosConfig.gags[g]
+/** Anything that covers the pet robot: a line meant to be seen waits until all of these have gone. */
+const COVERED = '.clip, .rick, .cena, .omae, .summon, .coffee-flood, .coffee-brew, .remix-flush, .pile-note, .wait-note, .blank-site, .wipe, .sudo-win, .sudo-reveal'
+const ROOT_CAPTIONS = sudoText.rootCaptions as unknown as Record<string, { en: string; ja: string }>
 /** The scroll goals for the roll and the jumpscare were set for a page of about 9000 px; the redesigned page is much shorter, so they shrink with it (never below a quarter). */
 const pageScale = () => Math.max(0.25, Math.min(1, (document.documentElement.scrollHeight - innerHeight) / 9000))
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -205,7 +212,19 @@ export default function Chaos() {
   const setEvicted = useStore((s) => s.setEvicted)
   const [omae, setOmae] = useState(0)
   const [omaeClip, setOmaeClip] = useState(false)
-  const [coffee, setCoffee] = useState({ n: 0 }) // each "coffee" typed (or run from the command box) bumps n
+  const [coffee, setCoffee] = useState<{ n: number; root?: boolean }>({ n: 0 }) // each "coffee" typed (or run from the command box) bumps n
+  // what sudo adds (the root versions): a bigger Rick roll, a shower of NANI, cat ears, one more line on the Moon's note, the pretend wipe
+  const [rickBig, setRickBig] = useState(false)
+  const [nani, setNani] = useState(false)
+  const [catEars, setCatEars] = useState(false)
+  const [wipe, setWipe] = useState(false)
+  const [rootMoon, setRootMoon] = useState(false)
+  const rootTimers = useRef<number[]>([])
+  useEffect(() => () => rootTimers.current.forEach(clearTimeout), [])
+  // touch-only devices keep the 23 they always had; with a keyboard the sudo achievements count too
+  const keyboard = useKeyboardDevice()
+  const total = totalFor(keyboard)
+  const mine = useMemo(() => foundFor(ach, keyboard), [ach, keyboard])
   const [cena, setCena] = useState(0)
   const [pileStage, setPileStage] = useState(0)
   const [restoring, setRestoring] = useState(false) // the page is still being put back: no second press yet
@@ -535,7 +554,7 @@ export default function Chaos() {
   useEffect(() => {
     const { clock, stop } = watchPage()
     clockRef.current = clock
-    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed')
+    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed, .sudo-win, .sudo-reveal, .wipe')
     const fire = (force?: string) => {
       const ev = events.current
       const rx = remixRef.current
@@ -569,11 +588,13 @@ export default function Chaos() {
     return () => clearTimeout(id)
   }, [noteEvent])
   const closeCookie = () => { setCookie(false); try { sessionStorage.setItem('cookie', '1') } catch { /* ignore */ } }
-  const cookieStorm = () => {
+  // `light` (sudo): fewer cookies in three sizes only. Colour emoji are drawn afresh for every size, and 130 different ones stall
+  // the frame in which the banner and the pile arrive on top of them.
+  const cookieStorm = (light = false) => {
     sfx('chomp')
     if (reduced()) return
-    const n = innerWidth < 700 ? 70 : 130
-    setStorm(Array.from({ length: n }, (_, i) => ({ id: i, x: Math.random() * 96, y: 6 + Math.random() * 88, s: 30 + Math.random() * 46, r: (Math.random() - 0.5) * 720, d: 0.9 + Math.random() * 0.9, dl: Math.random() * 1.5 })))
+    const n = light ? 48 : innerWidth < 700 ? 70 : 130
+    setStorm(Array.from({ length: n }, (_, i) => ({ id: i, x: Math.random() * 96, y: 6 + Math.random() * 88, s: light ? [34, 46, 58][i % 3] : 30 + Math.random() * 46, r: (Math.random() - 0.5) * 720, d: 0.9 + Math.random() * 0.9, dl: Math.random() * (light ? 0.8 : 1.5) })))
     for (const [k, ms] of [[1, 250], [2, 600], [3, 1000], [4, 1500]] as const) setTimeout(() => sfx(k % 2 ? 'chomp' : 'pop'), ms)
     setTimeout(() => setStorm(null), 4400)
   }
@@ -665,7 +686,7 @@ export default function Chaos() {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return } // the page falling is not reading
       travelled += Math.abs(scrollY - last)
       last = scrollY
-      if (done || travelled < goal * pageScale()) return
+      if (done || travelled < goal * pageScale() || document.querySelector('.sudo-win, .sudo-reveal, .wipe')) return
       if (!run('rick', 'C', true)) return
       done = true
       noteEvent()
@@ -711,7 +732,7 @@ export default function Chaos() {
     const onScroll = () => {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return }
       travelled += Math.abs(scrollY - last); last = scrollY
-      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || document.querySelector('.rick, .omae, .clip')) return
+      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || document.querySelector('.rick, .omae, .clip, .sudo-win, .sudo-reveal, .wipe')) return
       // never right after another event (the Rick roll): wait until a little active time has passed since it
       if (events.current.count > 0 && (clockRef.current?.activeMs() ?? 0) - events.current.lastAt < 75_000) return
       if (!run('cena', 'C', true)) return
@@ -775,7 +796,7 @@ export default function Chaos() {
     let buf = '', told = false
     const k = (e: KeyboardEvent) => {
       if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
-      if ((e.target as HTMLElement).closest?.('input, textarea, select')) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.documentElement.classList.contains('sudo-open')) return
       buf = (buf + e.key.toLowerCase()).slice(-6)
       const w = endsWithWord(buf)
       if (!w) return
@@ -789,13 +810,13 @@ export default function Chaos() {
   }, [remix, fireWord, sayText])
   // every achievement found: remix switches on for good (the achievements panel has the switch)
   useEffect(() => {
-    if (ach.length < ACH_TOTAL || flushingRef.current) return
+    if (mine.length < total || flushingRef.current) return
     const first = unlockRemix()
     if (!first && !remixRef.current) return // switched off in the panel: no show
     if (first) setRemixState(true)
     setFlushReal(true); setFlushRun(bumpRemixRuns())
     setFlushing(true) // a statement, then the page is flushed, comes back up, and REMIX IS ON fills the screen (RemixFlush.tsx)
-  }, [ach])
+  }, [mine, total])
   const [flushing, setFlushing] = useState(false)
   const flushingRef = useRef(false)
   useEffect(() => { flushingRef.current = flushing }, [flushing])
@@ -805,7 +826,7 @@ export default function Chaos() {
     setFlushing(false)
     if (flushReal) {
       // a new run: the count goes back to zero and the words are dealt out again
-      awarded.current.clear(); setAch([]); resetProgress()
+      awarded.current.clear(); setAch([]); resetProgress(); resetSudoRun()
       remixMap.current = makeRemixMap()
     }
     setFlushReal(false)
@@ -823,6 +844,66 @@ export default function Chaos() {
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
+
+  // ---- sudo (chaos/sudo): the console asks, this layer does. The plain words above are untouched. ------------------------------------------
+  const rootLater = useCallback((ms: number, f: () => void) => { rootTimers.current.push(window.setTimeout(f, ms)) }, [])
+  /** A line for when the screen is clear again: not under a popup, not while the page is on the floor. */
+  const sayWhenClear = useCallback((text: string, wait = 600, ms = 6500) => {
+    let tries = 0
+    const attempt = () => {
+      if (!quietRef.current && !document.hidden && !document.querySelector(COVERED)) { sayText(text, ms); return }
+      if (++tries < 400) rootLater(500, attempt)
+    }
+    rootLater(wait, attempt)
+  }, [sayText, rootLater])
+  const runRoot = useCallback((id: string) => {
+    // Remix applies here too: the words have been dealt out again, with or without permission
+    const gag = remixRef.current && id in remixMap.current ? remixMap.current[id as RemixWord] : id
+    const tell = (wait: number) => { const c = ROOT_CAPTIONS[gag]; if (c) sayWhenClear(c[langRef.current], wait) }
+    const root = (word: string) => { dispatchEvent(new CustomEvent('portfolio:root', { detail: word })); typeWord(word) }
+    if (gag === 'coffee') { setCoffee((c) => ({ n: c.n + 1, root: true })); tell(2500) }
+    else if (gag === 'roll') {
+      award('roll')
+      const encore = () => { setRickBig(true); sfx('shake'); setRick(true); tell(1500) }
+      if (reduced()) encore()
+      else { setRoll(true); spinPage(() => rootLater(140, () => spinPage(() => { setRoll(false); rootLater(220, encore) }))) }
+    } else if (gag === 'omae') {
+      const go = () => { typeWord('omae'); tell(2500) }
+      if (reduced()) go()
+      else { setNani(true); sfx('sting'); rootLater(1150, go); rootLater(1800, () => setNani(false)) }
+    } else if (gag === 'cat') { root('cat'); setCatEars(true); tell(1500) }
+    else if (gag === 'idris') { root('idris'); tell(1500) }
+    else if (gag === 'cookie') { cookieStorm(true); rootLater(reduced() ? 100 : 1900, () => typeWord('cookie')); tell(4500) }
+    else if (gag === 'moon') { setRootMoon(true); fireWordRef.current('moon'); tell(3000) }
+    else { typeWord(gag); tell(2500) } // a secret added later: its plain word, and a caption if it has one
+    // cookieStorm only uses state setters and timers
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [award, sayWhenClear, rootLater])
+  const fireWordRef = useRef(fireWord)
+  useEffect(() => { fireWordRef.current = fireWord }, [fireWord])
+  useEffect(() => {
+    const given = (e: Event) => award((e as CustomEvent<string>).detail)
+    const spoken = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; ms: number; later?: boolean }>).detail
+      if (d.later) sayWhenClear(d.text, 900, d.ms)
+      else sayText(d.text, d.ms)
+    }
+    const ran = (e: Event) => runRoot((e as CustomEvent<{ id: string }>).detail.id)
+    const wiping = () => { if (!quietRef.current && !flushingRef.current) { setToast(null); setWipe(true) } }
+    const list = [['portfolio:award', given], ['portfolio:say', spoken], ['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as const
+    for (const [n, f] of list) addEventListener(n, f)
+    return () => { for (const [n, f] of list) removeEventListener(n, f) }
+  }, [award, sayText, sayWhenClear, runRoot])
+  // the pretend wipe uses the Moon's physics; the same cleanup (Restore order, Escape, leaving Chaos) covers it
+  const startFall = useCallback(() => { collapse.current = gravityCollapse(1, { keepHeader: true, inView: true }) }, [])
+  const endFall = useCallback(() => { const c = collapse.current; if (c) { collapse.current = null; c.stop() } }, [])
+  const wipeFalls = useCallback(() => { quietRef.current = false; sayText(sudoText.wipe.panic[langRef.current], 2600); quietRef.current = true }, [sayText])
+  const wipeOver = useCallback((how: 'done' | 'cancelled') => {
+    setWipe(false); quietRef.current = false
+    award('rootkit')
+    const line = how === 'cancelled' ? sudoText.wipe.cancelled : reduced() ? sudoText.wipe.doneReduced : sudoText.wipe.done
+    sayWhenClear(line[langRef.current], 500)
+  }, [award, sayWhenClear])
 
   // coffee: type it anywhere
   useEffect(() => {
@@ -944,7 +1025,7 @@ export default function Chaos() {
 
   // Moon (G1): gravity collapse
   const press = useCallback(() => {
-    if (pile || restoring || moonCount >= 3) return
+    if (pile || restoring || wipe || moonCount >= 3) return // never a second collapse on top of the pretend wipe's
     const stage = moonCount
     const id = 'moon' + stage
     if (!run(id, 'C', true)) return
@@ -967,7 +1048,7 @@ export default function Chaos() {
     noteTimer.current = window.setTimeout(() => setNoteUp(true), 4300) // once it has all landed, the page speaks
     award(stage === 0 ? 'moon' : 'moonup')
     collapse.current = gravityCollapse(stage === 0 ? 1 : -1)
-  }, [pile, restoring, moonCount, run, say, award])
+  }, [pile, restoring, wipe, moonCount, run, say, award])
 
   const restore = useCallback(() => {
     clearTimeout(noteTimer.current)
@@ -976,6 +1057,7 @@ export default function Chaos() {
     collapse.current = null
     sfx('restore')
     setPile(false)
+    setRootMoon(false)
     setCount(10)
     setRestoring(true)
     stopWork.current?.(); stopWork.current = startConstruction() // construction noise while the page is "fixed"
@@ -1027,7 +1109,7 @@ export default function Chaos() {
     let t = 0
     const seen = () => { try { return sessionStorage.getItem('bugs') === '1' } catch { return false } }
     const calm = () => !document.hidden && !quietRef.current && !feastRef.current && !stuffedRef.current && !flushingRef.current
-      && !document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .bugs')
+      && !document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .bugs, .sudo-win, .sudo-reveal, .wipe')
     const attempt = () => {
       if (seen()) return
       const started = calm() && run('bugs', 'A', false, 60000)
@@ -1186,6 +1268,12 @@ export default function Chaos() {
           <span className="rail-rocket" style={{ top: `${progress * 100}%` }} aria-hidden="true">🚀<small>{pct}%</small></span>
         </nav>
       )}
+      {wipe && <Wipe lang={lang} startFall={startFall} endFall={endFall} onFall={wipeFalls} onDone={wipeOver} />}
+      {nani && (
+        <div className="nani-storm" aria-hidden="true">
+          {Array.from({ length: 22 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 86 + 2}%`, top: `${(i * 53) % 78 + 6}%`, animationDelay: `${(i % 11) * 0.07}s`, rotate: `${((i * 29) % 40) - 20}deg`, fontSize: `${30 + ((i * 7) % 5) * 11}px` }}>{lang === 'en' ? 'NANI?!' : 'なに？！'}</span>)}
+        </div>
+      )}
       {cena > 0 && (
         <div className={cena < 3 ? 'cena' : 'cena cena-steady'} role="dialog" onPointerMove={(e) => {
           const x = cenaX.current
@@ -1216,9 +1304,9 @@ export default function Chaos() {
       {taunt && <span key={taunt.id} className={taunt.x > 220 ? 'x-taunt left' : 'x-taunt'} style={{ left: taunt.x + (taunt.x > 220 ? -12 : 60), top: taunt.y + 6 }} aria-hidden="true">{taunt.text}</span>}
       {bugs && <Bugs lang={lang} say={sayText} onDone={() => { setBugs(false); sched.current?.end('bugs') }} />}
       {on('coffee') && <Coffee lang={lang} fire={coffee} say={sayText} award={award} start={() => run('coffee', 'C', true)} end={() => sched.current?.end('coffee')} />}
-      <HintBot lang={lang} found={ach} say={sayText} fire={fireWord} award={award} remixMap={remix ? remixMap.current : null} />
+      <HintBot lang={lang} found={mine} say={sayText} fire={fireWord} award={award} remixMap={remix ? remixMap.current : null} />
       <CornerMenu lang={lang} />
-      <Narrators lang={lang} found={ach} say={sayText} award={award} />
+      <Narrators lang={lang} found={mine} say={sayText} award={award} />
       <WorkAwards award={award} />
       <Ending lang={lang} found={ach} award={award} />
       {omaeClip && <Clip name="omae" closeAfter={20_000} lang={lang} label={lang === 'en' ? 'You are already dead' : 'お前はもう死んでいる'} onClose={() => setOmaeClip(false)} />}
@@ -1231,7 +1319,7 @@ export default function Chaos() {
         </div>
       )}
       {rick && (
-        <div className="rick" role="dialog" aria-modal="true" aria-label={lang === 'en' ? 'A short interruption' : '少しだけ中断'}
+        <div className={rickBig ? 'rick rick-big' : 'rick'} role="dialog" aria-modal="true" aria-label={lang === 'en' ? 'A short interruption' : '少しだけ中断'}
           onPointerMove={(e) => {
             const x = xBtn.current
             if (!x || performance.now() - rickOpenedAt.current > 30000) return
@@ -1249,12 +1337,13 @@ export default function Chaos() {
           <Countdown seconds={30} lang={lang} />
           <button ref={xBtn} className="btn rick-x" aria-label={lang === 'en' ? 'Close' : '閉じる'}
             style={xPos ? { left: xPos.x, top: xPos.y, right: 'auto' } : undefined}
-            onClick={() => { setRick(false); setXPos(null); xDodges.current = 0; sched.current?.end('rick') }}>
+            onClick={() => { setRick(false); setRickBig(false); setXPos(null); xDodges.current = 0; sched.current?.end('rick') }}>
             <X size={22} aria-hidden="true" />
           </button>
           <div className="rick-box">
             <LoopVideo className="rick-video" name="rick-90" label={lang === 'en' ? 'Never Gonna Give You Up' : '定番の一曲'} />
           </div>
+          {rickBig && <div className="rick-crew" aria-hidden="true">{[0, 1].map((i) => <span key={i} className="rick-dancer"><Scout size={100} pose="dance" /></span>)}</div>}
         </div>
       )}
       {on('moon') && !pile && !restoring && moonCount < 3 && (
@@ -1284,25 +1373,25 @@ export default function Chaos() {
       )}
       {pile && noteUp && (
         <div className={pileStage === 1 ? 'pile-note angry' : 'pile-note'} role="alertdialog" aria-label={lang === 'en' ? 'A message from the page' : 'ページからのメッセージ'}>
-          <p>{PILE_NOTES[pileStage][lang]}</p>
+          <p>{PILE_NOTES[pileStage][lang]}{rootMoon && <b className="pile-root"> {sudoText.rootExtra.moon[lang]}</b>}</p>
           <button className="btn pile-x" autoFocus onClick={restore} aria-label={lang === 'en' ? 'Close and put everything back' : '閉じて元に戻す'}><X size={20} aria-hidden="true" /></button>
         </div>
       )}
       <MuteButton lang={lang} />
-      {flushing && <RemixFlush lang={lang} total={ACH_TOTAL} run={flushRun} onDone={endFlush} />}
+      {flushing && <RemixFlush lang={lang} total={total} run={flushRun} onDone={endFlush} />}
       <CommandBox lang={lang} run={(w) => fireWord(remixRef.current && w in remixMap.current ? remixMap.current[w as RemixWord] : w)} />
       <Conjure lang={lang} say={sayText} award={award} />
-      {ach.length > 0 && (
+      {mine.length > 0 && (
         <div className="ach">
           <button className="btn" aria-expanded={achOpen} onClick={() => setAchOpen((o) => !o)}>
-            <span className="ach-word">{lang === 'en' ? 'Achievements' : '実績'}</span> {ach.length}/{ACH_TOTAL}{remix && <span className="remix-tag"> REMIX</span>}
+            <span className="ach-word">{lang === 'en' ? 'Achievements' : '実績'}</span> {mine.length}/{total}{remix && <span className="remix-tag"> REMIX</span>}
           </button>
           {achOpen && remixUnlocked() && (
             <button className="btn remix-btn" aria-pressed={remix} onClick={() => { const n = !remix; setRemix(n); setRemixState(n); if (n) remixMap.current = makeRemixMap() }}>
               {lang === 'en' ? `Remix: ${remix ? 'on' : 'off'}` : `リミックス：${remix ? 'オン' : 'オフ'}`}
             </button>
           )}
-          {achOpen && <ul>{ach.map((a) => <li key={a}>{a === 'idris' && <img className="ach-thumb" src={`${import.meta.env.BASE_URL}media/img/idris-whimsy-480.jpg`} alt="" width={28} height={28} />}{ACH[a][lang]}{isHelped(a) && <b className="ach-help"> · {lang === 'en' ? 'SOLVED WITH HELP' : 'ヒントで解決'}</b>}</li>)}</ul>}
+          {achOpen && <ul>{mine.map((a) => <li key={a}>{a === 'idris' && <img className="ach-thumb" src={`${import.meta.env.BASE_URL}media/img/idris-whimsy-480.jpg`} alt="" width={28} height={28} />}{ACH[a][lang]}{isHelped(a) && <b className="ach-help"> · {lang === 'en' ? 'SOLVED WITH HELP' : 'ヒントで解決'}</b>}</li>)}</ul>}
         </div>
       )}
       <div ref={dock} className={`${anger > 6 ? 'scout-dock mad' : 'scout-dock'}${caf === 'wired' ? ' wired' : caf === 'crashed' ? ' crashed' : ''}${bow ? ' bow' : ''}${feast && bites < 10 ? ' eating' : ''}${stuffed ? ' stuffed' : ''}${pose !== 'idle' ? ' pose-' + pose : ''}`} aria-hidden="true" onClick={poke} style={{ ['--anger' as string]: anger / MAD.length, ['--full' as string]: stuffed ? 5 : feast ? Math.min(bites, 10) / 2 : 0 }}>
@@ -1318,7 +1407,7 @@ export default function Chaos() {
             })}
           </span>
         )}
-        <Scout size={84} mood={caf} pose={pose} full={stuffed ? 5 : feast ? Math.min(bites, 10) / 2 : 0} stuffed={stuffed} />
+        <Scout size={84} mood={caf} pose={pose} full={stuffed ? 5 : feast ? Math.min(bites, 10) / 2 : 0} stuffed={stuffed} ears={catEars} />
       </div>
       {stamps.map((s) => <span key={s.id} className="stamp" style={{ left: s.x, top: s.y }} aria-hidden="true">{s.text}</span>)}
       {toast && (
@@ -1429,7 +1518,7 @@ function spinPage(done: () => void) {
  * G1: gravity breaks. Everything on the whole page (not just what is on screen) falls toward the bottom of the page
  * (dir 1) or up to the top (dir -1), and the page itself scrolls that way so you watch it all land. stop() puts everything back and scrolls home.
  */
-function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } {
+function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?: boolean } = {}): { stop: (slow?: boolean) => number } {
   const startY = scrollY
   // sections skip rendering while off screen (content-visibility); force them to lay out so every element can be measured
   document.documentElement.classList.add('all-visible')
@@ -1438,14 +1527,21 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
   const ATOM = '.card, figure, .sim, .badge, .tag, .chip, .btn, button, img, canvas, svg, video, .open, summary, label, input, select, .brand, .stamp'
   const TEXT = 'h1, h2, h3, h4, p, li, dt, dd, figcaption, a, span, td, th, small, strong, em'
   const root = document.body
-  const header = document.querySelector<HTMLElement>('.site-header')
+  const header = opts.keepHeader ? null : document.querySelector<HTMLElement>('.site-header')
+  const pinned = opts.keepHeader ? document.querySelector<HTMLElement>('.site-header') : null
+  const pinnedStyle = pinned?.getAttribute('style') ?? null
+  if (pinned) {
+    const wasAway = pinned.getBoundingClientRect().bottom <= 0
+    pinned.style.position = 'sticky'; pinned.style.top = '0'; pinned.style.zIndex = '800'
+    if (wasAway) pinned.animate([{ transform: 'translateY(-100%)' }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.23, 1, .32, 1)' })
+  }
   const savedHeader = header?.getAttribute('style') ?? null
   // the sticky header becomes an ordinary block at the current scroll position, so it can fall with everything else
   if (header) { header.style.position = 'absolute'; header.style.top = `${scrollY}px`; header.style.left = '0'; header.style.right = '0' }
 
   const units: HTMLElement[] = []
   const walk = (el: HTMLElement) => {
-    if (el.closest('.chaos-layer, .stars, .scenery, script, style, .skip') || el.hidden || el.getAttribute('aria-hidden') === 'true' && !el.matches(ATOM)) return
+    if (el.closest('.chaos-layer, .stars, .scenery, script, style, .skip, .sudo-live, .sudo-layer, .sudo-reveal') || (opts.keepHeader && el.closest('.site-header')) || el.hidden || el.getAttribute('aria-hidden') === 'true' && !el.matches(ATOM)) return
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return
     const r = el.getBoundingClientRect()
@@ -1459,6 +1555,12 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
     kids.forEach(walk)
   }
   walk(root)
+  // `inView` (the pretend wipe, which is over in two seconds): only what is on screen falls, onto a floor at the bottom of the screen,
+  // and the page does not scroll. With the floor at the end of the document, a short fall just looks like scrolling.
+  if (opts.inView) {
+    const onScreen = units.filter((e) => { const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight })
+    units.length = 0; units.push(...onScreen)
+  }
   // keep the biggest if there are too many for the physics engine
   const CAP = matchMedia('(pointer: coarse)').matches ? 220 : 380 // fewer bodies on a phone keeps it at 60 fps
   const picked = units.length > CAP
@@ -1468,10 +1570,11 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
   const { Engine, Bodies, Composite, Runner } = Matter
   const W = innerWidth, docH = document.documentElement.scrollHeight
   // a very long page needs stronger gravity, so even what starts at the top lands within a few seconds
-  const engine = Engine.create({ gravity: { x: 0, y: 1.1 * dir * Math.min(3.2, Math.max(1, docH / 9000)) }, enableSleeping: true })
+  const engine = Engine.create({ gravity: { x: 0, y: 1.1 * dir * (opts.inView ? 1.5 : Math.min(3.2, Math.max(1, docH / 9000))) }, enableSleeping: true })
+  const floorY = opts.inView ? scrollY + innerHeight : docH
   const walls = [
     // a very thick floor (or ceiling), so fast bodies cannot tunnel through it
-    Bodies.rectangle(W / 2, dir === 1 ? docH + 1500 : -1500, W * 2, 3000, { isStatic: true }),
+    Bodies.rectangle(W / 2, dir === 1 ? floorY + 1500 : -1500, W * 2, 3000, { isStatic: true }),
     Bodies.rectangle(-40, docH / 2, 80, docH * 2, { isStatic: true }),
     Bodies.rectangle(W + 40, docH / 2, 80, docH * 2, { isStatic: true }),
   ]
@@ -1491,6 +1594,8 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
     i.el.style.zIndex = '5'
   }
   Composite.add(engine.world, [...walls, ...items.map((i) => i.body)])
+  // each piece comes loose with a little spin of its own, so they tumble instead of sliding down in formation
+  if (opts.inView) for (const i of items) { Matter.Body.setAngularVelocity(i.body, (Math.random() - 0.5) * 0.09); Matter.Body.setVelocity(i.body, { x: (Math.random() - 0.5) * 3, y: -Math.random() * 3 }) }
   let lastHit = 0
   Matter.Events.on(engine, 'collisionStart', (ev) => {
     const now = performance.now()
@@ -1541,7 +1646,7 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
     // at the end, settle where the heap actually is (not just the bottom of the page), so the viewport is never an empty stretch
     if (u >= 1 && performance.now() - lastAim > 400) { lastAim = performance.now(); aim = heapTarget() }
     const end = u < 1 ? target : aim
-    window.scrollTo({ top: startY + (end - startY) * u * u, behavior: 'instant' })
+    if (!opts.inView) window.scrollTo({ top: startY + (end - startY) * u * u, behavior: 'instant' })
     raf = requestAnimationFrame(draw)
   }
   draw()
@@ -1571,6 +1676,7 @@ function gravityCollapse(dir: 1 | -1 = 1): { stop: (slow?: boolean) => number } 
       setTimeout(() => {
         for (const i of items) { if (i.saved === null) i.el.removeAttribute('style'); else i.el.setAttribute('style', i.saved) }
         if (header) { if (savedHeader === null) header.removeAttribute('style'); else header.setAttribute('style', savedHeader) }
+        if (pinned) { if (pinnedStyle === null) pinned.removeAttribute('style'); else pinned.setAttribute('style', pinnedStyle) }
         document.documentElement.classList.remove('all-visible')
       }, ms + 100)
       return ms

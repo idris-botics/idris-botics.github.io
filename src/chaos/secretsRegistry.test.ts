@@ -21,7 +21,7 @@ describe('secrets registry', () => {
     const used = new Set<string>()
     for (const file of walk(SRC)) {
       if (!/\.tsx?$/.test(file) || /\.test\./.test(file)) continue
-      for (const m of read(file).matchAll(/award\('([a-z0-9]+)'\)/g)) used.add(m[1])
+      for (const m of read(file).matchAll(/award\('([a-z0-9-]+)'\)/g)) used.add(m[1])
     }
     for (const a of used) expect(ach, `award('${a}') has no registry entry`).toContain(a)
   })

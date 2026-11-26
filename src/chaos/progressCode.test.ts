@@ -71,6 +71,7 @@ describe('registry index numbers', () => {
   const PINNED: Record<string, number> = {
     moon: 0, roll: 1, omae: 2, coffee: 3, letters: 4, sim: 5, finale: 6, rick: 7, moonup: 8, moon3: 9, crash: 10, evicted: 11,
     cena: 12, featured: 13, twin: 14, about: 15, cv: 16, legend: 17, idris: 18, cat: 19, cookie: 20, asked: 21, everything: 22,
+    'survived-crawl': 23, root: 24, sudomaster: 25, snack: 26, rootkit: 27,
   }
   it('never change for an existing secret', () => { for (const [a, i] of Object.entries(PINNED)) expect(ACH_IDX[a], a).toBe(i) })
   it('are unique non-negative integers and never reuse a retired number', () => {

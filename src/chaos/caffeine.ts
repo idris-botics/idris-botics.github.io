@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 // leaving Chaos and coming back, or typing coffee again, does not start the whole show from zero.
 export type CaffeineState = 'off' | 'wired' | 'crashed'
 const KEY = 'caffeine'
-export const WIRED_MS = 30_000, MAX_MS = 90_000, CRASH_MS = 8_000
+export const WIRED_MS = 30_000, MAX_MS = 90_000, CRASH_MS = 8_000, ROOT_MS = 180_000
 
 type Saved = { until: number; runs: number }
 const load = (): Saved => { try { const s = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Saved | null; if (s && typeof s.until === 'number' && typeof s.runs === 'number') return s } catch { /* ignore */ } return { until: 0, runs: 0 } }
@@ -28,7 +28,14 @@ function tick() {
 }
 /** A coffee run: adds `ms`, never more than MAX_MS from now. Returns how many runs there have been this visit. */
 export function extendCaffeine(ms = WIRED_MS, now = Date.now()): number {
-  saved = { until: Math.min(now + MAX_MS, Math.max(now, saved.until) + ms), runs: saved.runs + 1 }
+  // a plain coffee never cuts short the longer buzz that sudo gave
+  saved = { until: Math.max(saved.until, Math.min(now + MAX_MS, Math.max(now, saved.until) + ms)), runs: saved.runs + 1 }
+  save(); tick()
+  return saved.runs
+}
+/** sudo coffee: three minutes, however much has been had already. */
+export function rootCaffeine(now = Date.now()): number {
+  saved = { until: Math.max(saved.until, now + ROOT_MS), runs: saved.runs + 1 }
   save(); tick()
   return saved.runs
 }

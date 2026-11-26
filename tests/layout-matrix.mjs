@@ -73,7 +73,8 @@ for (const [w, h] of VIEWS) for (const lang of ['en', 'ja']) {
     if (m.n && m.ch < 140 && m.cw < (w - 40) * 0.9) note(key, `sim ${i} canvas small ${m.cw}x${m.ch}`)
   }
 
-  // galleries: lightbox image stays inside the window
+  // galleries: lightbox image stays inside the window (the field photos sit in a closed "Certificates" panel, so open it first)
+  await p.evaluate(() => document.querySelectorAll('details:not([open])').forEach((d) => { if (d.querySelector('.gallery')) d.open = true }))
   const gals = await p.locator('.gallery').count()
   let tested = 0
   for (let i = 0; i < gals && tested < 6; i += Math.max(1, Math.floor(gals / 6))) {

@@ -48,22 +48,23 @@ const sections = async (p) => ({ save: p.getByRole('button', { name: 'Save progr
 {
   const ctx = await newCtx()
   const p = await go(ctx)
-  check((await count(p)) === 0, 'fresh visitor starts with no achievements')
+  // this is a computer, so walking in through the crawl has already earned "Survived the crawl": every count below includes it
+  check((await count(p)) === 1, 'fresh visitor has only the crawl achievement')
   await award(p, ['moon', 'coffee'])
-  check((await count(p)) === 2, 'two achievements found: 2/23')
-  check(await idbHas(p, 2), 'IndexedDB holds both')
+  check((await count(p)) === 3, 'two more achievements found: 3/28')
+  check(await idbHas(p, 3), 'IndexedDB holds all three')
   const cookies = (await ctx.cookies()).filter((c) => c.name === 'chaos_progress')
-  check(cookies.length === 1 && cookies[0].value === 'moon.coffee', `cookie holds only the ids (${cookies[0]?.value})`)
+  check(cookies.length === 1 && cookies[0].value === 'survived-crawl.moon.coffee', `cookie holds only the ids (${cookies[0]?.value})`)
   check(cookies[0]?.secure === true && cookies[0]?.sameSite === 'Lax', 'cookie is Secure and SameSite=Lax')
   const secs = cookies[0] ? cookies[0].expires - Date.now() / 1000 : 0
   check(secs > 364 * 86400 && secs < 366 * 86400, `cookie lasts a year (${Math.round(secs / 86400)} days)`)
   check(JSON.parse(await p.evaluate(() => localStorage.getItem('chaos-progress'))).schema === 1, 'localStorage holds the record')
   await go(ctx, p) // reload
-  check((await count(p)) === 2, 'after a reload and a new Chaos visit: still 2/23')
-  check((await total(p)) === 23, 'the counter reads x / 23')
+  check((await count(p)) === 3, 'after a reload and a new Chaos visit: still 3/28')
+  check((await total(p)) === 28, 'the counter reads x / 28')
   await p.keyboard.type('cat', { delay: 40 }) // a new achievement on top of the saved ones
   await p.waitForTimeout(800)
-  check((await count(p)) === 3, 'a new achievement adds to the saved ones: 3/23')
+  check((await count(p)) === 4, 'a new achievement adds to the saved ones: 4/28')
   await ctx.close()
 }
 
@@ -72,11 +73,11 @@ const sections = async (p) => ({ save: p.getByRole('button', { name: 'Save progr
   const ctx = await newCtx()
   const p = await go(ctx)
   await award(p, ['moon', 'roll', 'omae'])
-  await idbHas(p, 3)
+  await idbHas(p, 4)
   await p.evaluate(() => localStorage.clear())
   await ctx.clearCookies() // only IndexedDB is left
   await go(ctx, p)
-  check((await count(p)) === 3, 'localStorage and cookie cleared, IndexedDB kept: still 3/23')
+  check((await count(p)) === 4, 'localStorage and cookie cleared, IndexedDB kept: still 4/28')
   check(await p.evaluate(() => !!localStorage.getItem('chaos-progress')), 'and localStorage is filled in again')
   await ctx.close()
 }
@@ -86,10 +87,10 @@ const sections = async (p) => ({ save: p.getByRole('button', { name: 'Save progr
   const ctx = await newCtx()
   const p = await go(ctx)
   await award(p, ['moon', 'cv'])
-  await idbHas(p, 2)
+  await idbHas(p, 3)
   await p.evaluate(() => { localStorage.clear(); return new Promise((res) => { const r = indexedDB.deleteDatabase('idris-site'); r.onsuccess = r.onerror = r.onblocked = () => res() }) })
   await go(ctx, p)
-  check((await count(p)) === 2, 'localStorage and IndexedDB cleared, cookie kept: still 2/23')
+  check((await count(p)) === 3, 'localStorage and IndexedDB cleared, cookie kept: still 3/28')
   await ctx.close()
 }
 
@@ -116,7 +117,7 @@ let code = ''
 {
   const ctx = await newCtx() // a fresh browser: nothing saved
   const p = await go(ctx)
-  check((await count(p)) === 0, 'fresh context has nothing')
+  check((await count(p)) === 1, 'fresh context has only the crawl achievement')
   await openMc(p)
   const s = await sections(p)
   await s.restore.click()
@@ -126,19 +127,19 @@ let code = ''
   await p.waitForTimeout(400)
   const msg = await p.locator('.hb-progress [role=status]').innerText()
   check(/Restored 3 achievements/.test(msg), `Restore says how many came back (${msg})`)
-  check((await count(p)) === 3, 'the counter shows 3/23')
+  check((await count(p)) === 4, 'the counter shows 4/28 (the three restored, and the crawl already here)')
   await p.getByLabel('Paste a save code').fill(code)
   await p.getByRole('button', { name: 'Restore', exact: true }).click()
   await p.waitForTimeout(300)
   check(/Nothing new/.test(await p.locator('.hb-progress [role=status]').innerText()), 'restoring the same code again adds nothing')
-  check((await count(p)) === 3, 'and removes nothing')
+  check((await count(p)) === 4, 'and removes nothing')
   await award(p, ['coffee'])
   await p.getByLabel('Paste a save code').fill(code)
   await p.getByRole('button', { name: 'Restore', exact: true }).click()
   await p.waitForTimeout(300)
-  check((await count(p)) === 4, 'restoring never removes what is already found (4/23)')
+  check((await count(p)) === 5, 'restoring never removes what is already found (5/28)')
   await go(ctx, p)
-  check((await count(p)) === 4, 'and the restored progress lasts through a reload')
+  check((await count(p)) === 5, 'and the restored progress lasts through a reload')
   await ctx.close()
 }
 
@@ -155,7 +156,7 @@ let code = ''
   await p.getByRole('button', { name: 'Restore', exact: true }).click()
   await p.waitForTimeout(300)
   check(/does not look right/.test(await p.locator('.hb-progress [role=status]').innerText()), `a code with a wrong checksum is rejected (${wrong})`)
-  check((await count(p)) === 0, 'and nothing is restored')
+  check((await count(p)) === 1, 'and nothing is restored')
   await p.getByLabel('Paste a save code').fill('hello')
   await p.getByRole('button', { name: 'Restore', exact: true }).click()
   await p.waitForTimeout(300)
@@ -174,9 +175,9 @@ let code = ''
   })
   const before = errors.length
   const p = await go(ctx)
-  check((await count(p)) === 0, 'blocked storage: Chaos opens')
+  check((await count(p)) === 1, 'blocked storage: Chaos opens, with the crawl achievement for the visit')
   await award(p, ['moon', 'roll'])
-  check((await count(p)) === 2, 'blocked storage: achievements still count for the visit (2/23)')
+  check((await count(p)) === 3, 'blocked storage: achievements still count for the visit (3/28)')
   await openMc(p)
   const s = await sections(p)
   await s.save.click()

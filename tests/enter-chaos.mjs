@@ -13,4 +13,13 @@ export async function enterChaos(page) {
     await page.waitForTimeout(60)
   }
   await page.waitForSelector('.gate', { state: 'detached' })
+  // with a keyboard, the first run through the crawl earns "sudo estop", and its reveal plays for a few seconds. Chaos holds its random
+  // events back while it is up, so skip it the way a visitor can: a tap on it.
+  if (await page.evaluate(() => matchMedia('(hover: hover) and (pointer: fine)').matches)) {
+    const reveal = page.locator('.sr-stack')
+    if (await reveal.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
+      await reveal.dispatchEvent('pointerdown').catch(() => {}) // it may have left by itself
+      await page.waitForSelector('.sudo-reveal', { state: 'detached', timeout: 7000 })
+    }
+  }
 }
