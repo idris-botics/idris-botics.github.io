@@ -22,6 +22,8 @@ export const WISH_TEXT = {
   limits: { en: 'Small means free and under an hour. One per person, for the first 10 people who claim.', ja: '「小さな」とは、無料で1時間以内のこと。1人1回、申し込み先着10名まで。' },
   keep: { en: 'It stays in this browser, in the achievements list. A screenshot is a good idea too.', ja: 'このブラウザに保存され、実績一覧から開けます。スクリーンショットもおすすめです。' },
   close: { en: 'Close', ja: '閉じる' },
+  sample: { en: 'Test only', ja: 'テスト用' },
+  sampleMail: { en: '(A test voucher: not a real claim.)', ja: '（テスト用の引換券です。実際の申し込みではありません。）' },
   reopen: { en: 'Your wish voucher', ja: '願いの引換券を見る' },
   tease: { en: '??? a prize for the thorough.', ja: '??? 隅々まで調べた人に、ごほうび。' },
   mailSubject: { en: 'Wish claim {code}', ja: '願いの申し込み {code}' },

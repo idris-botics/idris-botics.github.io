@@ -4,7 +4,7 @@ import Scout from '../../Scout'
 import { links } from '../../content'
 import { useStore } from '../../store'
 import { sfx } from '../sfx'
-import { claimBody, claimLink, claimSubject, expired, loadWish, markWishSeen, readableDay } from './voucher'
+import { claimBody, claimLink, claimSubject, expired, isSample, loadWish, markWishSeen, readableDay, sampleVoucher } from './voucher'
 import { WISH_TEXT as T, type Lang } from './text'
 import './wish.css'
 
@@ -28,7 +28,7 @@ const BREATH_MS = 450
 export default function Wish({ lang }: { lang: Lang }) {
   const why = useStore((s) => s.wish)
   const setWish = useStore((s) => s.setWish)
-  const [voucher] = useState(loadWish)
+  const [voucher] = useState(() => (useStore.getState().wish === 'test' ? sampleVoucher() : loadWish()))
   const [up, setUp] = useState(false)
   const [phase, setPhase] = useState<'in' | 'leaving' | 'gone'>('in')
   const [note, setNote] = useState('')
@@ -37,7 +37,7 @@ export default function Wish({ lang }: { lang: Lang }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   // due: wait for a clear screen. Asked for from the list: at once.
-  const show = up || why === 'view'
+  const show = up || why === 'view' || why === 'test'
   useEffect(() => {
     if (!voucher) { setWish(null); return }
     if (show) return
@@ -53,6 +53,7 @@ export default function Wish({ lang }: { lang: Lang }) {
     return () => clearInterval(id)
   }, [voucher, show, setWish])
 
+  const sample = !!voucher && isSample(voucher)
   const leaving = useRef(false)
   const close = useCallback(() => {
     if (leaving.current) return
@@ -60,10 +61,10 @@ export default function Wish({ lang }: { lang: Lang }) {
     setPhase('leaving')
     timers.current.push(window.setTimeout(() => {
       setPhase('gone')
-      markWishSeen()
+      if (!sample) markWishSeen() // closing the sample must not count as having seen a real one
       timers.current.push(window.setTimeout(() => setWish(null), BREATH_MS))
     }, LEAVE_MS))
-  }, [setWish])
+  }, [setWish, sample])
 
   // while it is up: the page's typed words hear nothing, Tab stays inside, Escape closes only this
   const open = !!voucher && show && phase !== 'gone'
@@ -125,6 +126,7 @@ export default function Wish({ lang }: { lang: Lang }) {
           </dl>
           <p className={`wish-stamp ${voucher.clean ? 'clean' : 'helped'}`}>{(voucher.clean ? T.clean : T.helped)[lang]}</p>
           {over && <p className="wish-stamp over">{T.expired[lang]}</p>}
+          {sample && <p className="wish-stamp over">{T.sample[lang]}</p>}
         </div>
         {over
           ? <p className="wish-small">{T.expiredNote[lang]}</p>

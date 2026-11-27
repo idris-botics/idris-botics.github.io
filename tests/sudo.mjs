@@ -3,7 +3,7 @@
 // a tablet with a keyboard, and a touch-only phone where none of it exists. Usage: node tests/sudo.mjs [url]   (SHOTS=dir for screenshots)
 import { chromium, devices } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 
 const base = process.argv[2] ?? 'http://localhost:5199/'
 const url = base + (base.includes('?') ? '&' : '?') + 'e2e=1'
@@ -44,6 +44,14 @@ const mode = (p) => p.evaluate(() => document.documentElement.dataset.mode)
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }) }
 // (the console's code is fetched when the warning screens open: a test that types at once waits for it to arrive)
 const toCrawl = async (p) => { await p.getByRole('button', { name: 'Enter Chaos' }).click(); await p.getByRole('button', { name: 'Proceed', exact: true }).click(); await seen(p, '.crawl'); await p.locator('.sudo-live').waitFor({ state: 'attached', timeout: 30000 }) }
+/** Says yes to every question after the crawl, until the visitor is in. */
+const walk = async (p) => {
+  for (let i = 0; i < 12 && (await p.locator('.gate').count()); i++) {
+    const q = await p.locator('.gate-card h2').innerText().catch(() => '')
+    await p.locator(/final question/i.test(q) ? '.gate .gate-actions button:not(.chaos-btn)' : '.gate .gate-actions .chaos-btn').last().click().catch(() => {})
+    await p.waitForTimeout(80)
+  }
+}
 const finishCrawl = async (p) => { await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true }))); await p.getByRole('button', { name: 'OK', exact: true }).click() }
 const overlap = (p, a, c) => p.evaluate(([x, y]) => {
   const r = document.querySelector(x)?.getBoundingClientRect(), s = document.querySelector(y)?.getBoundingClientRect()
@@ -110,8 +118,13 @@ await section('plain', async () => {
   ]
   for (const [word, effect, rootOnly, ach] of cases) {
     const { ctx, p } = await chaosPage()
+    await wait(p, 1500)
     await type(p, word)
-    check(await seen(p, effect), `plain "${word}" typed on the page still works`)
+    await wait(p, 1500)
+    check((await p.locator(effect).count()) === 0 && (!ach || !(await found(p)).includes(ach)), `"${word}" typed on the page does nothing`)
+    check(await p.waitForFunction(() => /without permission/.test(document.querySelector('.toast')?.textContent ?? ''), null, { timeout: 9000 }).then(() => true, () => false), `"${word}" typed on the page: the robot says it needs sudo`)
+    await sayWord(p, word)
+    check(await seen(p, effect), `plain "${word}" still works when the site runs it (command box, hint robot, Remix)`)
     await wait(p, word === 'coffee' ? 3200 : 700)
     check((await p.locator(rootOnly).count()) === 0, `plain "${word}" does not get the root version`)
     if (ach) check((await found(p)).includes(ach), `plain "${word}" still awards it`)
@@ -121,24 +134,30 @@ await section('plain', async () => {
 
 await section('nudge', async () => {
   const { ctx, p } = await chaosPage()
+  await wait(p, 1500)
   const said = []
   await p.exposeFunction('heard', (t) => said.push(t))
-  await p.evaluate(() => { let last = ''; new MutationObserver(() => { const t = document.querySelector('.toast span')?.textContent ?? ''; if (t && t !== last) { last = t; window.heard(t) } }).observe(document.body, { childList: true, subtree: true, characterData: true }) })
+  await p.evaluate(() => { let last = ''; new MutationObserver(() => { const t = document.querySelector('.toast span')?.textContent ?? ''; if (t !== last) { last = t; if (t) window.heard(t) } }).observe(document.body, { childList: true, subtree: true, characterData: true }) })
+  const teach = () => said.filter((t) => /without permission/.test(t)).length
+  await type(p, 'coffee'); await wait(p, 300); await type(p, 'coffee')
+  await wait(p, 16000)
+  check(teach() === 1, `typed twice in a row: said once (${teach()})`)
   await type(p, 'coffee')
   await wait(p, 14000)
-  const teach = () => said.filter((t) => /without permission/.test(t)).length
-  check(teach() === 1, `the first plain trigger teaches sudo once (${teach()})`)
-  await type(p, 'coffee')
-  await wait(p, 9000)
-  check(teach() === 1, 'and never again this visit')
+  check(teach() === 2, `typed again later: said again, because the word still does nothing (${teach()})`)
+  check((await p.locator('.coffee-brew, .coffee-flood').count()) === 0 && !(await found(p)).includes('coffee'), 'and no coffee at any point')
+  // the owner's testing words are typed straight in, as before
+  await type(p, 'bugtest')
+  check(await seen(p, '.bugs', 3000), 'bugtest still works typed on the page')
+  await type(p, 'votest')
+  check(await seen(p, '.wish-card', 5000) && /TEST00/.test(await p.locator('.wish-code').innerText()), 'votest shows a sample voucher, marked as a test')
+  check(/test only/i.test(await p.locator('.wish-card').innerText()) && (await p.evaluate(() => localStorage.getItem('chaos-wish'))) === null, 'stamped Test only, and nothing is stored')
+  check(decodeURIComponent(await p.locator('.wish-claim').getAttribute('href')).includes('[TEST] Wish claim'), 'its email says it is a test')
+  await p.keyboard.press('Escape')
+  check(await gone(p, '.wish', 3000), 'and it closes')
+  await type(p, 'remixtest')
+  check(await seen(p, '.remix-statement', 4000), 'remixtest still works typed on the page')
   await ctx.close()
-  const again = await chaosPage()
-  await again.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 1, words: [] })))
-  await again.p.reload({ waitUntil: 'networkidle' }); await enterChaos(again.p); await wait(again.p, 1200)
-  await type(again.p, 'coffee')
-  await wait(again.p, 12000)
-  check(!/without permission/.test(await again.p.locator('body').innerText()), 'somebody who has used sudo before is not taught')
-  await again.ctx.close()
 })
 
 await section('words', async () => {
@@ -227,7 +246,7 @@ await section('console', async () => {
   check((await win(p).count()) === 1, 'clicking the dim does nothing')
   // typing with focus elsewhere must not reach the page
   await p.locator('.sudo-x').focus()
-  await type(p, 'idris')
+  await sayWord(p, 'idris')
   await wait(p, 500)
   check((await p.locator('.summon').count()) === 0, 'the page word buffer is paused while the console is open')
   // drag, and the position resets
@@ -247,7 +266,7 @@ await section('console', async () => {
   await wait(p, 450)
   const reset = await win(p).boundingBox()
   check(Math.abs(reset.x - before.x) < 3 && Math.abs(reset.y - before.y) < 3, 'position resets on each open')
-  check(Math.abs(reset.y - 900 * 0.12) < 6 && Math.abs(reset.width - 560) < 3 && reset.height <= 900 * 0.6 + 1, `12vh from the top, 560 wide, at most 60vh (${Math.round(reset.y)}, ${Math.round(reset.width)}, ${Math.round(reset.height)})`)
+  check(Math.abs(reset.y - 900 * 0.12) < 6 && Math.abs(reset.width - 640) < 3 && reset.height <= 900 * 0.6 + 1, `12vh from the top, about as wide as Work to the language button, at most 60vh (${Math.round(reset.y)}, ${Math.round(reset.width)}, ${Math.round(reset.height)})`)
   await p.keyboard.press('Escape')
   await wait(p, 300)
   check((await mode(p)) === 'chaos', 'Escape closes the console without leaving Chaos')
@@ -277,20 +296,34 @@ await section('estop', async () => {
   check(/sudoers/.test(await screenText(p)) && (await p.locator('.crawl[data-halted]').count()) === 0, 'refused during the crawl before the unlock')
   await p.keyboard.press('Escape')
   await finishCrawl(p)
-  check(await seen(p, '.sudo-reveal', 3000), 'Proceed at the end of the crawl: the reveal plays')
-  const t0 = Date.now()
-  check((await p.locator('.sudo-reveal input, .sudo-reveal textarea, .sudo-reveal [contenteditable]').count()) === 0, 'the reveal has no input of any kind')
+  await wait(p, 2500)
+  check((await p.locator('.sudo-reveal').count()) === 0 && (await p.locator('.gate-card').count()) === 1, 'Proceed at the end of the crawl: no window over the first question')
+  check((await found(p)).includes('survived-crawl'), '"Survived the crawl" is unlocked')
+  await walk(p)
+  check((await p.locator('.sudo-reveal').count()) === 0, 'nothing while the entry banner is still up')
+  check(await seen(p, '.sudo-reveal', 9000) && (await p.locator('.intro').count()) === 0, 'once inside, after the banner, the window arrives')
+  check((await p.locator('.sudo-reveal input, .sudo-reveal textarea, .sudo-reveal [contenteditable]').count()) === 0, 'it has no input of any kind')
+  await p.keyboard.press('Enter')
   await wait(p, 3400)
-  check(await p.locator('.sr-stamp').isVisible(), 'the ACCESS GRANTED stamp slams on')
+  check(await p.locator('.sr-stamp').isVisible(), 'the ACCESS GRANTED stamp slams on (an early Enter closed nothing)')
   await wait(p, 1500)
   const rv = await p.locator('.sudo-reveal').innerText()
-  check(['sudo estop', 'Checking credentials...', 'survived 1 (one) warning crawl', 'added to the sudoers file', 'has NOT been reported', 'I am a robot, not a cop', 'Survived the crawl'].every((s) => rv.includes(s)), 'every line, the robot and the achievement toast')
+  check(['sudo estop', 'Checking credentials...', 'survived 1 (one) warning crawl', 'added to the sudoers file', 'has NOT been reported', 'I am a robot, not a cop', 'Survived the crawl'].every((x) => rv.includes(x)), 'every line, the robot and the achievement toast')
+  const okb = p.locator('.sr-ok')
+  const box = await okb.boundingBox()
+  check(await okb.isVisible() && box.height >= 44 && (await reachable(okb)), 'an OK button, full size')
+  check(await okb.evaluate((e) => e === document.activeElement), 'which has focus once everything is on screen')
   await shot(p, 'reveal')
-  check(!(await overlap(p, '.sr-stack', '.gate-card .gate-actions')), 'the reveal does not cover the buttons')
-  check(!(await overlap(p, '.sr-stack', '.gate-card h2')), 'nor the question: it has stepped down out of the way')
-  check(await gone(p, '.sudo-reveal', 4000), 'it closes by itself')
-  check(Date.now() - t0 < 7200, `within 6 s (${Date.now() - t0} ms including checks)`)
-  check((await found(p)).includes('survived-crawl'), '"Survived the crawl" is unlocked')
+  await wait(p, 9000)
+  check((await p.locator('.sudo-reveal').count()) === 1, 'it stays for as long as it takes to read (14 s and still there)')
+  await p.mouse.click(30, 450)
+  await wait(p, 600)
+  check((await p.locator('.sudo-reveal').count()) === 1, 'a click outside it does not close it')
+  check(await reachable(p.getByRole('button', { name: 'Restore order' })), 'Restore order stays usable above it')
+  await okb.click()
+  check(await gone(p, '.sudo-reveal', 1500), 'OK closes it')
+  await wait(p, 1500)
+  check((await p.locator('.sudo-reveal').count()) === 0 && (await mode(p)) === 'chaos', 'and it does not come back; Chaos carries on')
   // come back
   await p.keyboard.press('Escape')
   await toCrawl(p)
@@ -352,17 +385,30 @@ await section('proceed-open', async () => {
   await ctx.close()
 })
 
-await section('reveal-skip', async () => {
-  for (const how of ['Escape', 'tap']) {
-    const { ctx, p } = await newPage()
-    await toCrawl(p)
-    await finishCrawl(p)
-    await seen(p, '.sr-stack', 3000)
-    if (how === 'tap') await p.locator('.sr-stack').click(); else await p.keyboard.press('Escape')
-    check(await gone(p, '.sudo-reveal', 1500), `the reveal is skipped by ${how}`)
-    check((await p.locator('.gate-card').count()) === 1, `and ${how} does nothing else`)
-    await ctx.close()
-  }
+await section('reveal-window', async () => {
+  const { ctx, p } = await newPage()
+  await toCrawl(p)
+  await finishCrawl(p)
+  await walk(p)
+  check(await seen(p, '.sudo-reveal', 12000), 'the window arrives inside')
+  await p.getByRole('button', { name: 'Restore order' }).click()
+  await wait(p, 1800)
+  check((await mode(p)) === 'calm' && (await p.locator('.sudo-reveal').count()) === 0, 'leaving without pressing OK: it goes with Chaos')
+  await p.reload({ waitUntil: 'load' })
+  await enterChaos(p).catch(() => {}) // the helper closes the window with Escape if it is due
+  check((await p.evaluate(() => JSON.parse(localStorage.getItem('chaos-sudo')).reveal)) === false, 'it came back on the next visit, and Escape closed it')
+  await ctx.close()
+  const y = await newPage()
+  await toCrawl(y.p)
+  await finishCrawl(y.p)
+  await y.p.reload({ waitUntil: 'load' }) // the tab was shut on the first question
+  await y.p.getByRole('button', { name: 'Enter Chaos' }).click(); await y.p.getByRole('button', { name: 'Proceed', exact: true }).click()
+  await finishCrawl(y.p)
+  await walk(y.p)
+  check(await seen(y.p, '.sudo-reveal', 12000), 'shut during the questions: it is still told on the way in next time')
+  await y.p.keyboard.press('Escape')
+  check(await gone(y.p, '.sudo-reveal', 1500) && (await mode(y.p)) === 'chaos', 'Escape closes only the window')
+  await y.ctx.close()
 })
 
 await section('achievements', async () => {
@@ -471,12 +517,12 @@ await section('reduced', async () => {
   const { ctx, p } = await newPage({ reducedMotion: 'reduce' })
   await toCrawl(p)
   await p.getByRole('button', { name: 'OK', exact: true }).click()
-  await seen(p, '.sr-stack', 3000)
-  await wait(p, 3500)
+  await walk(p)
+  await seen(p, '.sr-stack', 12000)
+  await wait(p, 4800)
   check((await p.locator('.sr-confetti').count()) === 0 && (await p.locator('.sr-stack.slam').count()) === 0, 'reduced motion: no confetti, no shake')
-  await gone(p, '.sudo-reveal', 4000)
-  await p.keyboard.press('Escape')
-  await enterChaos(p).catch(async () => {})
+  await p.locator('.sr-ok').click()
+  check(await gone(p, '.sudo-reveal', 1500), 'and OK closes it')
   await ctx.close()
   const x = await newPage({ reducedMotion: 'reduce' })
   await x.p.evaluate(() => localStorage.setItem('chaos-sudo', JSON.stringify({ estop: true, used: 0, words: [] })))
@@ -564,8 +610,9 @@ await section('phone', async () => {
     await type(p, 'sudo')
     await wait(p, 600)
     check((await win(p).count()) === 0, `${name}: "sudo" does nothing in Chaos`)
-    await type(p, 'coffee')
-    check(await seen(p, '.coffee-brew, .coffee-flood'), `${name}: the hidden words work as before`)
+    await p.locator('.corner-fab').tap(); await wait(p, 400)
+    await p.locator('.cmd-chips .chip', { hasText: 'coffee' }).tap()
+    check(await seen(p, '.coffee-brew, .coffee-flood'), `${name}: the hidden words work from the command box, as before`)
     await wait(p, 14000)
     await p.locator('.corner-fab').tap()
     await p.locator('.ach .btn').first().tap()

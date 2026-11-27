@@ -1,4 +1,4 @@
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 import { chromium } from '@playwright/test'
 const url = process.argv[2] ?? 'http://localhost:4173/'
 const exe = process.env.CHROME || undefined
@@ -24,7 +24,7 @@ console.log('mode after Esc:', await p.evaluate(() => document.documentElement.d
 // barrel roll typing in chaos
 await enterChaos(p)
 await p.waitForTimeout(2200)
-await p.keyboard.type('roll')
+await sayWord(p, 'roll')
 await p.waitForTimeout(400)
 await p.screenshot({ path: 'tests/out/chaos-roll.png' })
 console.log(errs.length ? 'ERRORS ' + errs.join('|') : 'no errors')

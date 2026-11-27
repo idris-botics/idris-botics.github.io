@@ -6,8 +6,8 @@ import { commandSecrets } from '../secretsRegistry'
 export const SUDO_KEY = 'chaos-sudo'
 export const ROOT_USES = 3
 
-type Saved = { estop: boolean; used: number; words: string[] }
-const blank = (): Saved => ({ estop: false, used: 0, words: [] })
+type Saved = { estop: boolean; used: number; words: string[]; reveal: boolean }
+const blank = (): Saved => ({ estop: false, used: 0, words: [], reveal: false })
 
 function load(): Saved {
   try {
@@ -17,6 +17,7 @@ function load(): Saved {
       estop: s.estop === true,
       used: typeof s.used === 'number' && s.used > 0 ? Math.floor(s.used) : 0,
       words: Array.isArray(s.words) ? s.words.filter((w): w is string => typeof w === 'string') : [],
+      reveal: s.reveal === true,
     }
   } catch { return blank() }
 }
@@ -25,12 +26,15 @@ const save = () => { try { localStorage.setItem(SUDO_KEY, JSON.stringify(saved))
 
 /** Earned on this device, or carried here by a save code. It survives a new Remix run. */
 export const estopUnlocked = (): boolean => saved.estop || foundIds().includes('survived-crawl')
-/** The visitor got to the end of the crawl. True only the first time, when the reveal should play. */
+/** The visitor got to the end of the crawl. True only the first time: the news is then due until it has been closed. */
 export function unlockEstop(): boolean {
   const first = !estopUnlocked()
-  if (!saved.estop) { saved = { ...saved, estop: true }; save() }
+  if (!saved.estop) { saved = { ...saved, estop: true, reveal: saved.reveal || first }; save() }
   return first
 }
+/** The reveal has not been closed yet: it is told inside Chaos, after the questions, however many visits that takes. */
+export const revealDue = (): boolean => saved.reveal
+export function revealSeen() { if (saved.reveal) { saved = { ...saved, reveal: false }; save() } }
 
 export const sudoEverUsed = (): boolean => saved.used > 0
 /** The words that count for "Sudo master": every hidden word. estop is a skip, not a hidden word, so it does not. */

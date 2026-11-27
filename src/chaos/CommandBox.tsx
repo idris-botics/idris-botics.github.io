@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useKeyboardDevice } from './device'
 
 /**
  * Phones have no keyboard for the typed secrets, so the corner menu holds a small command box: type a word, or tap a chip.
@@ -7,6 +8,7 @@ import { useState } from 'react'
 const CHIPS = ['cat', 'idris', 'coffee', 'cookie', 'roll'] as const
 export default function CommandBox({ lang, run }: { lang: 'en' | 'ja'; run: (word: string) => void }) {
   const [text, setText] = useState('')
+  if (useKeyboardDevice()) return null // with a keyboard, hidden words go through the sudo console
   const go = (w: string) => { const word = w.trim().toLowerCase(); if (!word) return; run(word); dispatchEvent(new Event('portfolio:corner-close')) }
   return (
     <form className="cmdbox" onSubmit={(e) => { e.preventDefault(); go(text); setText('') }} aria-label={lang === 'en' ? 'Command box' : 'コマンドボックス'}>

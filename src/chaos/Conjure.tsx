@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { wordCounts } from './words'
 import Clip from './Clip'
 import { fanfare } from './sfx'
 import sudoText from '../content/jokes/sudo.json'
@@ -74,7 +75,7 @@ export default function Conjure({ lang, say, award }: Props) {
   useEffect(() => {
     let buf = ''
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
+      if (!wordCounts(e) || (e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]') || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
       buf = (buf + e.key.toLowerCase()).slice(-8)
       if (buf.endsWith('idris')) { buf = ''; openSummon() }
       else if (buf.endsWith('cat')) { buf = ''; openCat() }

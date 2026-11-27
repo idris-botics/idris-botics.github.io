@@ -2,7 +2,7 @@
 // Output: ../project-videos/tile-clips/raw/{pid,swarm,chaos}.webm and a bbox JSON per clip (crop rectangle, 16:10). Usage: node tests/record-clips.mjs [url]
 import { chromium } from '@playwright/test'
 import { mkdirSync, writeFileSync, renameSync, readdirSync, rmSync } from 'node:fs'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 
 const url = process.argv[2] ?? 'http://localhost:4173/'
 const out = '../project-videos/tile-clips/raw'
@@ -69,7 +69,7 @@ await take('chaos', async (p, now) => {
   await enterChaos(p)
   await p.waitForTimeout(1500)
   const a = now()
-  await p.keyboard.type('coffee', { delay: 40 }) // brewing bar, then the flood
+  await sayWord(p, 'coffee') // brewing bar, then the flood
   await p.waitForTimeout(4700)
   await p.waitForTimeout(1100)
   await p.locator('#pid').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))

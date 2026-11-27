@@ -1,7 +1,7 @@
 // Every Chaos gag, one by one, in a fresh page each: does it fire, look right, and let the reader out?
 // Usage: node tests/gags-all.mjs [url]
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 const url = process.argv[2] ?? 'http://localhost:4173/'
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined })
 let fails = 0
@@ -119,12 +119,12 @@ const scrollToId = (p, id, off = 60) => p.evaluate(([i, o]) => { const e = docum
 {
   const p = await fresh({ rand: 0.99 })
   for (let n = 1; n <= 3; n++) {
-    await p.keyboard.type('roll'); await sleep(500)
+    await sayWord(p, 'roll'); await sleep(500)
     out(await p.evaluate(() => document.documentElement.classList.contains('rolling')), `typing roll spins the page (time ${n})`)
     await sleep(2200)
   }
   for (let n = 1; n <= 3; n++) {
-    await p.keyboard.type('omae'); await sleep(1200)
+    await sayWord(p, 'omae'); await sleep(1200)
     out((await p.locator('.clip video').count()) === 1, `typing omae plays the verdict video (time ${n})`)
     out((await p.locator('.clip-x').count()) === 0, `no close button for the first 20 s (time ${n})`)
     await p.keyboard.press('Escape'); await sleep(300)
@@ -136,7 +136,7 @@ const scrollToId = (p, id, off = 60) => p.evaluate(([i, o]) => { const e = docum
   }
   for (let n = 1; n <= 2; n++) {
     if (n > 1) { await p.waitForSelector('.scout-dock.stuffed', { timeout: 15000 }).catch(() => {}); await p.waitForSelector('.scout-dock.stuffed', { state: 'detached', timeout: 25000 }).catch(() => {}) } // after a feast the robot is stuffed for 10 to 20 s and refuses more
-    await p.keyboard.type('cookie'); await sleep(500)
+    await sayWord(p, 'cookie'); await sleep(500)
     out((await p.locator('.cookie').count()) === 1, `typing cookie brings the cookie banner (time ${n})`)
     await p.getByRole('button', { name: 'Eat it' }).click(); await sleep(4800)
     out((await p.locator('.cookie').count()) === 0 && (await p.locator('.cookie-storm').count()) === 0, `Eat it fills the screen with cookies, then they clear (time ${n})`)

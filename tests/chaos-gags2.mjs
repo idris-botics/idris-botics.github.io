@@ -1,5 +1,5 @@
 // Chaos extras: omae overlay, text shatter, dodging button, toast survives scrolling and replays when scrolling up.
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 import { chromium } from '@playwright/test'
 const url = process.argv[2] ?? 'http://localhost:5173/'
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined })
@@ -14,7 +14,7 @@ await enterChaos(p)
 await p.waitForTimeout(2200)
 
 // omae
-await p.keyboard.type('omae')
+await sayWord(p, 'omae')
 await p.waitForSelector('.clip video', { timeout: 3000 }).catch(() => {})
 check('omae plays its video, looping, with only a mute button', (await p.locator('.clip video').evaluate((v) => v.loop && !v.controls).catch(() => false)) && (await p.locator('.clip-mute').count()) === 1)
 check('and the hint button is hidden while it plays', !(await p.locator('.hb-btn').isVisible()))
@@ -50,7 +50,7 @@ check('chip dodges', Math.abs(after.x - before.x) > 20 || Math.abs(after.y - bef
 
 // toast persists over scroll and replays when scrolling up
 await p.evaluate(() => scrollTo(0, 3000))
-await p.keyboard.press('r'); await p.keyboard.type('oll')
+await sayWord(p, 'roll')
 await p.waitForSelector('.toast', { timeout: 3000 }).catch(() => {})
 await p.mouse.wheel(0, 500); await p.waitForTimeout(300)
 check('toast survives scrolling', (await p.locator('.toast').count()) === 1)

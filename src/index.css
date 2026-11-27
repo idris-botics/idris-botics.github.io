@@ -1053,3 +1053,6 @@ html[data-pre] .ltr { animation: none; }
 /* the four captions on every figure plate (Fig 2, the title, the hint, the readout) were 10.5px, the smallest text on the site. 13px on larger screens,
    scaling down to about 12px on a 390px phone so the longest readout line still fits inside the plate. (The kit's own stylesheet is vendored; this wins on specificity.) */
 .iso-plate .iso-plate-corner { font-size: clamp(10.5px, 3.05vw, 13px); }
+
+/* the owner's test mode (lab.ts): visitors never see it */
+.lab-tag { position: fixed; left: 50%; bottom: 2px; translate: -50% 0; z-index: 900; margin: 0; padding: 0 8px; border-radius: 6px; background: #26221f; color: #ffd45e; font: 700 11px/1.7 var(--font-mono); white-space: nowrap; pointer-events: none; }

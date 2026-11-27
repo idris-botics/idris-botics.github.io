@@ -2,7 +2,8 @@
 
 /* the page behind is dimmed a little and ignores clicks; Restore order and the crawl's Proceed button stay above the dim */
 .sudo-dim { position: fixed; inset: 0; z-index: 700; background: rgba(20, 18, 16, .2); animation: sudo-fade .16s ease-out; }
-.sudo-win { position: fixed; z-index: 701; left: 50%; top: 12vh; width: min(560px, 92vw); translate: calc(-50% + var(--dx, 0px)) var(--dy, 0px); display: flex; flex-direction: column; max-height: max(240px, min(60vh, calc(88vh - 230px))); animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; text-align: left; }
+/* as wide as the stretch of the header from Work to the language button (about 659 px on a desktop window, less on a small one) */
+.sudo-win { position: fixed; z-index: 701; left: 50%; top: 12vh; width: min(640px, 94vw, max(560px, calc(100vw - 440px))); translate: calc(-50% + var(--dx, 0px)) var(--dy, 0px); display: flex; flex-direction: column; max-height: max(240px, min(60vh, calc(88vh - 230px))); animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; text-align: left; }
 .sudo-frame { display: flex; flex-direction: column; min-height: 0; max-height: inherit; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 14px; box-shadow: 6px 6px 0 #26221f; overflow: hidden; font: 500 16px/1.5 var(--font-mono, ui-monospace, monospace); }
 .sudo-frame.shake { animation: sudo-shake 150ms linear; }
 .sudo-bar { display: flex; align-items: center; gap: 6px; flex: none; min-height: 46px; padding: 0 10px 0 0; background: #f2b441; border-bottom: 3px solid #26221f; cursor: grab; touch-action: none; user-select: none; }
@@ -51,9 +52,9 @@ html.sudo-open .gate .sudo-win { z-index: 6; }
 html.sudo-open .gate .crawl ~ .gate-actions { z-index: 8; }
 html.sudo-open .gate .notice-actions { position: relative; z-index: 8; }
 /* the pet robot's bubble keeps clear of the window */
-html.sudo-open .toast { max-width: min(320px, 80vw, max(200px, calc(50vw - min(280px, 46vw) - 30px))); }
+html.sudo-open .toast { max-width: min(320px, 80vw, max(200px, calc(50vw - min(320px, 47vw) - 30px))); }
 /* with no room beside the window, the bubble goes wide and low instead */
-@media (max-width: 999px) { html.sudo-open .toast { max-width: min(460px, 80vw); } }
+@media (max-width: 1099px) { html.sudo-open .toast { max-width: min(460px, 80vw); } }
 
 /* the sandwich: it drops in, and the robot eats it badly */
 .sudo-snack { display: flex; align-items: flex-end; gap: 0; margin: 6px 0 10px; min-height: 90px; }
@@ -72,11 +73,19 @@ html.sudo-open .toast { max-width: min(320px, 80vw, max(200px, calc(50vw - min(2
 .sudo-say { position: fixed; right: 14px; bottom: 90px; z-index: 9; animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; display: flex; align-items: flex-end; gap: 8px; max-width: min(380px, 86vw); cursor: pointer; }
 .sudo-say p { margin: 0 0 30px; padding: 10px 14px; background: #fff8ea; color: #26221f; border: 2px solid #26221f; border-radius: 16px 16px 4px 16px; box-shadow: 3px 3px 0 #26221f; font: 600 16px/1.4 var(--font-body); text-align: left; }
 
-/* the reveal: only its own pieces catch the pointer. It sits at the top, and the question under it slides down to make room. */
-.sudo-reveal { position: fixed; inset: 0; z-index: 720; pointer-events: none; display: flex; justify-content: center; align-items: flex-start; padding: max(12px, 3vh) 12px 0; }
-.gate .gate-card { transition: translate 360ms cubic-bezier(0.77, 0, 0.175, 1); }
-html.sudo-revealing .gate .gate-card { translate: 0 clamp(0px, calc(486px - 50vh), calc(50vh - 120px)); }
-.sr-stack { pointer-events: auto; cursor: pointer; width: min(560px, 92vw); display: grid; gap: 8px; justify-items: center; animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+/* the reveal: a window over a dimmed Chaos that stays until OK. The header sits above it, so Restore order always works. */
+.sudo-reveal { position: fixed; inset: 0; z-index: 720; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: 72px 12px 12px; }
+html:has(.sudo-reveal) .site-header { z-index: 730; }
+html:has(.sudo-reveal) .site-header .wrap > :not(.chaos-btn) { pointer-events: none; }
+.sr-dim { position: absolute; inset: 0; background: rgba(20, 18, 16, .66); animation: sudo-fade 220ms ease-out both; }
+.sr-box { position: relative; box-sizing: border-box; width: min(660px, 100%); max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding: 6px 10px 12px; display: grid; gap: 12px; justify-items: center; }
+.sudo-reveal .sr-box:focus, .sudo-reveal .sr-box:focus-visible { outline: none; }
+.sr-stack { width: 100%; display: grid; gap: 8px; justify-items: center; animation: sudo-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards; }
+.sr-wait { visibility: hidden; }
+.sudo-reveal .btn.sr-ok { min-width: 180px; min-height: 48px; justify-content: center; font-size: 18px; font-weight: 800; background: #ffd45e; color: #1b1a2e; border: 3px solid #26221f; }
+.sudo-reveal .btn.sr-ok:not(.sr-wait) { animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.sudo-reveal .btn.sr-ok:active { transform: scale(.97); }
+@media (max-height: 560px) { .sr-body { min-height: 118px; } .sr-robot svg { width: 48px; height: auto; } .sr-box { gap: 8px; } }
 .sr-stack.slam { animation: sr-slam 340ms linear; }
 .sr-win { position: relative; width: 100%; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 14px; box-shadow: 6px 6px 0 #26221f; overflow: hidden; font: 500 16px/1.45 var(--font-mono, ui-monospace, monospace); text-align: left; }
 .sr-bar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: #f2b441; border-bottom: 3px solid #26221f; }
@@ -86,12 +95,13 @@ html.sudo-revealing .gate .gate-card { translate: 0 clamp(0px, calc(486px - 50vh
 .sr-body { min-height: 138px; padding: 8px 14px; }
 .sr-body p { margin: 0 0 2px; font-size: 16px; overflow-wrap: anywhere; }
 .sr-stamp { position: absolute; left: 50%; top: 58%; translate: -50% -50%; width: max-content; max-width: 90%; padding: 8px 16px; font: 800 clamp(18px, 3.4vw, 26px)/1.2 var(--font-head); text-align: center; text-transform: uppercase; color: #14532d; background: rgba(217, 248, 224, .96); border: 5px double #14532d; border-radius: 10px; rotate: -7deg; animation: sr-stamp 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
-.sr-robot { display: flex; align-items: center; gap: 10px; width: 100%; animation: sudo-fade .2s ease-out; }
+.sr-robot { display: flex; align-items: center; gap: 10px; width: 100%; }
+.sr-robot:not(.sr-wait) { animation: sudo-fade .2s ease-out; }
 .sr-robot svg { flex: none; }
 .sr-robot p, .sr-toast { margin: 0; padding: 8px 14px; background: #fff8ea; color: #26221f; border: 2px solid #26221f; border-radius: 14px; box-shadow: 3px 3px 0 #26221f; font: 600 16px/1.4 var(--font-body); }
-.sr-toast { background: #ffd45e; font-weight: 800; animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
-.sr-skip { margin: 0; padding: 2px 10px; border-radius: 999px; background: rgba(20, 18, 16, .78); color: #fff8ea; font: 600 14px/1.5 var(--font-body); }
-.sr-confetti { position: absolute; inset: 0; overflow: hidden; }
+.sr-toast { background: #ffd45e; font-weight: 800; }
+.sr-toast:not(.sr-wait) { animation: sr-toast 240ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.sr-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .sr-confetti i { position: absolute; top: -14px; width: 9px; height: 14px; animation: sr-fall linear forwards; }
 @keyframes sr-stamp { from { opacity: 0; scale: 2.1; } to { opacity: 1; scale: 1; } }
 @keyframes sr-slam { 15% { transform: translate(-6px, 3px); } 30% { transform: translate(5px, -3px); } 50% { transform: translate(-4px, 2px); } 70% { transform: translate(2px, -1px); } 100% { transform: none; } }
@@ -99,11 +109,10 @@ html.sudo-revealing .gate .gate-card { translate: 0 clamp(0px, calc(486px - 50vh
 @keyframes sr-fall { to { transform: translateY(105vh) rotate(540deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .gate .gate-card { transition: none; }
   /* the site switches every animation off under reduced motion; these are opacity only, so they stay */
   .sudo-win, .sr-stack { animation: sudo-fade 180ms ease-out !important; }
   .sudo-layer.leaving .sudo-win, .sudo-reveal.leaving .sr-stack { animation: sudo-unfade 150ms ease-out forwards !important; }
   .sr-stack.slam, .sudo-frame.shake, .sudo-snack.fresh .sudo-sandwich, .sudo-snack.eating .sudo-snack-bot svg, .sudo-crumbs i { animation: none; }
-  .sr-stamp, .sr-toast { animation: sudo-fade 180ms ease-out !important; }
+  .sr-stamp, .sr-toast:not(.sr-wait), .sr-dim { animation: sudo-fade 180ms ease-out !important; }
   .sudo-crumbs { display: none; }
 }

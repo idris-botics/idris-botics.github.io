@@ -233,7 +233,7 @@ describe('the words of the console', () => {
     expect(text.asides[0].en).toBe('(It will not be. Probably.)')
     expect(text.exit[0].en).toBe('Logging out. The robot will miss you.')
     expect(text.estop.engaged.en).toBe('E-STOP engaged. All warnings halted. I was not done.')
-    expect(text.teach.en).toBe('You typed that without permission. Bold. Next time, type sudo and I will do it properly.')
+    expect(text.teach.en).toBe('You typed that without permission. Bold. Type sudo first, and I will do it properly.')
     expect(text.sandwich.grant.en).toBe('Permission granted. Here is a sandwich. It is made of 8 bits.')
     expect(text.wipe.panic.en).toBe('Panic. I will start putting it back.')
   })
@@ -263,6 +263,18 @@ describe('what sudo remembers', () => {
     a.progress.resetProgress(); a.sudo.resetSudoRun()
     expect(a.sudo.estopUnlocked()).toBe(true)
     expect((await fresh()).sudo.estopUnlocked()).toBe(true)
+  })
+  it('the news about estop is due from the crawl until it has been closed, across reloads', async () => {
+    const a = await fresh()
+    expect(a.sudo.revealDue()).toBe(false)
+    a.sudo.unlockEstop()
+    expect(a.sudo.revealDue()).toBe(true)
+    const b = await fresh() // the tab was shut on the questions
+    expect(b.sudo.revealDue()).toBe(true)
+    b.sudo.revealSeen()
+    expect(b.sudo.revealDue()).toBe(false)
+    expect(b.sudo.unlockEstop()).toBe(false) // another crawl: not news any more
+    expect((await fresh()).sudo.revealDue()).toBe(false)
   })
   it('a save code brings the estop unlock to a fresh browser', async () => {
     const a = await fresh()

@@ -57,7 +57,8 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
   const [step, setStep] = useState<Step | null>(null)
   const [bubble, setBubble] = useState('')
   const [clip, setClip] = useState(false)
-  const list = secretsFor(useKeyboardDevice()) // touch-only devices are never hinted at things that need a keyboard
+  const keyboard = useKeyboardDevice()
+  const list = secretsFor(keyboard) // touch-only devices are never hinted at things that need a keyboard
   const live = useRef({ found, list })
   useEffect(() => { live.current = { found, list } })
 
@@ -103,16 +104,20 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
           { en: `Type: ${inv}`, ja: `「${inv}」と打ってください。` },
         ]
       : e.hints
+    // with a keyboard a typed word only works inside the console: the answer says so
+    const shownTiers = keyboard && e.word && e.trigger.kind === 'word'
+      ? [tiers[0], tiers[1], { en: `Type sudo to open the console, then type: ${inv ?? e.word}`, ja: `sudo と打ってコンソールを開き、「${inv ?? e.word}」と打ってください。` }]
+      : tiers
     if (!force && tier > 0 && (Date.now() - (givenAt[e.id] ?? 0)) / 1000 < WAIT[tier]) {
-      setStep({ k: 'hint', text: `${ui.soon[lang]} ${tiers[tier - 1][lang]}` })
+      setStep({ k: 'hint', text: `${ui.soon[lang]} ${shownTiers[tier - 1][lang]}` })
       return
     }
-    const use = force ? Math.min(tier, tiers.length - 1) : tier
-    given[e.id] = Math.min(use + 1, tiers.length)
+    const use = force ? Math.min(tier, shownTiers.length - 1) : tier
+    given[e.id] = Math.min(use + 1, shownTiers.length)
     givenAt[e.id] = Date.now()
     noteHint(e.ach, use + 1)
-    if (use === tiers.length - 1) markHelped(e.ach)
-    setStep({ k: 'hint', text: tiers[use][lang], word: use === tiers.length - 1 ? e.word : undefined })
+    if (use === shownTiers.length - 1) markHelped(e.ach)
+    setStep({ k: 'hint', text: shownTiers[use][lang], word: use === shownTiers.length - 1 ? e.word : undefined })
   }
 
   const refuse = () => { refusedUntil = Date.now() + 30000; setStep({ k: 'msg', text: ui.refused[lang] }) }

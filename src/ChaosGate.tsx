@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { sfx, startMusic } from './chaos/sfx'
 import MuteButton from './chaos/MuteButton'
 import { isKeyboardDevice } from './chaos/device'
+import { sudoOn } from './lab'
 import { crawlSurvived } from './chaos/sudo/signals'
 
 type Lang = 'en' | 'ja'
@@ -90,7 +91,7 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
   }, [step, reduced, lang, seen])
   // the emergency stop (chaos/sudo): the text halts at its end, where it can still be read, and Proceed is there. Nothing further.
   useEffect(() => {
-    if (step !== -1) return
+    if (step !== -1 || !sudoOn()) return
     const stop = () => { stopMusic.current?.(); stopMusic.current = null; sfx('thud'); setHalted(true); setCanSkip(true) }
     addEventListener('portfolio:estop', stop)
     return () => removeEventListener('portfolio:estop', stop)

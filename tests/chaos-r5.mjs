@@ -1,7 +1,7 @@
 // Round 5 Chaos: the "idris" summon, the cat clip (the X runs for 60 s, Escape does nothing), the pet robot and the cookie, the caffeinated pet robot,
 // repeat events and the final-hint clip. Usage: node tests/chaos-r5.mjs [url]
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 
 const url = process.argv[2] ?? 'http://localhost:4173/'
 const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
@@ -42,7 +42,7 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
 // --- cat: full video with sound and controls, the X runs for 60 s, Escape does nothing
 {
   const { ctx, p, errs } = await open()
-  await type(p, 'cat'); await p.waitForTimeout(1200)
+  await sayWord(p, 'cat'); await p.waitForTimeout(1200)
   const v = p.locator('.clip video')
   check(await v.isVisible(), '"cat" opens the cat video')
   check(await v.evaluate((el) => !el.muted && !el.controls && el.loop), 'it has sound on, loops, and has no controls (so no pause button or scrubber)')
@@ -90,7 +90,7 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
   check(/full|cookie/i.test(await p.locator('.toast').first().innerText().catch(() => '')), 'and says it is full')
   await p.waitForTimeout(2500)
   check((await p.locator('.cookie').count()) === 0, 'the banner leaves with the cookie')
-  await p.keyboard.type('cookie'); await p.waitForTimeout(500)
+  await sayWord(p, 'cookie'); await p.waitForTimeout(500)
   check(await p.locator('.cookie').count() === 0 && /./.test(await p.locator('.toast').first().innerText().catch(() => '')), 'typing cookie at a stuffed robot gets a refusal, not a new banner')
   check(errs.length === 0, 'no page errors ' + errs.join('|'))
   await ctx.close()
@@ -99,7 +99,7 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
 // --- the feast runs on even when the banner's Eat it is pressed, and the robot deflates afterwards
 {
   const { ctx, p, errs } = await open(() => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1') } catch { /* ignore */ } })
-  await p.keyboard.type('cookie')
+  await sayWord(p, 'cookie')
   await p.waitForSelector('.cookie', { timeout: 3000 })
   await p.waitForTimeout(1500)
   await p.locator('.cookie .btn').click(); await p.waitForTimeout(1500)
@@ -112,7 +112,7 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
   const stuffedFor = (Date.now() - t0) / 1000
   check(stuffedFor < 21, 'it is not stuffed any more after at most 20 s (' + stuffedFor.toFixed(1) + ' s left to wait)')
   check((await p.evaluate(() => Number(getComputedStyle(document.querySelector('.scout-dock')).getPropertyValue('--full')))) === 0, 'and it has deflated back to normal size')
-  await p.keyboard.type('cookie'); await p.waitForSelector('.cookie', { timeout: 3000 })
+  await sayWord(p, 'cookie'); await p.waitForSelector('.cookie', { timeout: 3000 })
   check(true, 'and the cookie word works again')
   check(errs.length === 0, 'no page errors ' + errs.join('|'))
   await ctx.close()

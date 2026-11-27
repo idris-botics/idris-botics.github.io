@@ -2,7 +2,7 @@
 // both are cleared; Mission Control's Save progress gives a short code that Restore progress accepts in a fresh browser; a code with a wrong checksum is
 // rejected; the site still works when storage is blocked; and nothing is sent anywhere. Usage: node tests/progress-persist.mjs [url]
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 
 const base = process.argv[2] ?? 'http://localhost:5199/'
 const url = base + (base.includes('?') ? '&' : '?') + 'e2e=1'
@@ -62,7 +62,7 @@ const sections = async (p) => ({ save: p.getByRole('button', { name: 'Save progr
   await go(ctx, p) // reload
   check((await count(p)) === 3, 'after a reload and a new Chaos visit: still 3/28')
   check((await total(p)) === 28, 'the counter reads x / 28')
-  await p.keyboard.type('cat', { delay: 40 }) // a new achievement on top of the saved ones
+  await sayWord(p, 'cat') // a new achievement on top of the saved ones
   await p.waitForTimeout(800)
   check((await count(p)) === 4, 'a new achievement adds to the saved ones: 4/28')
   await ctx.close()

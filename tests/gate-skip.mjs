@@ -1,5 +1,6 @@
 // The hidden word "chaos", typed on the Calm side, goes straight into Chaos (no warning, no crawl, no questions);
 // typing "idris" during the warning no longer skips it; typing it inside a text field or during the warning does nothing.
+import { sayWord } from './enter-chaos.mjs'
 import { chromium } from '@playwright/test'
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined })
 let bad = 0
@@ -24,7 +25,7 @@ const mode = (p) => p.evaluate(() => document.documentElement.dataset.mode)
   await p.keyboard.type('chaos', { delay: 40 }); await p.waitForTimeout(500)
   check(await p.locator('.gate').count() === 1 && await mode(p) !== 'chaos', 'typing chaos during the warning does nothing')
   await p.getByRole('button', { name: 'Proceed', exact: true }).click(); await p.waitForTimeout(500)
-  await p.keyboard.type('idris', { delay: 40 }); await p.waitForTimeout(500)
+  await sayWord(p, 'idris'); await p.waitForTimeout(500)
   check(await p.locator('.gate').count() === 1 && await mode(p) !== 'chaos', 'typing idris during the warning no longer skips it')
   await p.close()
 }

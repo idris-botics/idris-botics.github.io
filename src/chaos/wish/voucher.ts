@@ -84,6 +84,15 @@ export function issueWish(found: readonly string[], keyboard: boolean, now: Date
   return v
 }
 
+/** The code ending every sample carries: a claim with it is a test, never a real one. */
+export const SAMPLE_END = 'TEST00'
+/** What the owner sees after typing votest: a voucher to look at. It is never stored, so it uses up nothing. */
+export function sampleVoucher(now: Date = new Date()): Voucher {
+  const issued = dayOf(now)
+  return { code: `WISH-${issued.replaceAll('-', '')}-${SAMPLE_END}`, issued, expires: addMonths(issued, WISH_MONTHS), clean: true, legend: false, seen: true }
+}
+export const isSample = (v: Voucher): boolean => v.code.endsWith(`-${SAMPLE_END}`)
+
 /** For tests: forget what is held in memory. */
 export const forgetWish = () => { memory = null }
 
@@ -92,9 +101,9 @@ export const readableDay = (day: string, lang: Lang): string => {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString(lang === 'ja' ? 'ja-JP' : 'en-GB', { year: 'numeric', month: 'long', day: 'numeric' })
 }
-export const claimSubject = (v: Voucher, lang: Lang): string => WISH_TEXT.mailSubject[lang].replace('{code}', v.code)
+export const claimSubject = (v: Voucher, lang: Lang): string => (isSample(v) ? '[TEST] ' : '') + WISH_TEXT.mailSubject[lang].replace('{code}', v.code)
 export function claimBody(v: Voucher, lang: Lang): string {
-  return WISH_TEXT.mailBody[lang]
+  return (isSample(v) ? `${WISH_TEXT.sampleMail[lang]}\n\n` : '') + WISH_TEXT.mailBody[lang]
     .replace('{code}', v.code)
     .replace('{issued}', v.issued)
     .replace('{expires}', v.expires)

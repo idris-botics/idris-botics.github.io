@@ -1,6 +1,6 @@
 // Achievements last: they are kept after the robot evicts you, after a normal exit with Restore order, and after a refresh.
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 const url = process.argv[2] ?? 'http://localhost:4173/'
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined })
 const p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
@@ -10,8 +10,8 @@ const check = (c, m) => { if (!c) { fails++; console.log('FAIL', m) } else conso
 const count = async () => { const t = await p.locator('.ach .btn').first().textContent().catch(() => null); const m = t && t.match(/(\d+)\/(\d+)/); return m ? Number(m[1]) : 0 }
 await p.goto(url + '?lang=en', { waitUntil: 'networkidle' })
 await enterChaos(p); await p.waitForTimeout(1500)
-await p.keyboard.type('roll'); await p.waitForTimeout(1200)
-await p.keyboard.type('omae'); await p.waitForTimeout(1200)
+await sayWord(p, 'roll'); await p.waitForTimeout(1200)
+await sayWord(p, 'omae'); await p.waitForTimeout(1200)
 const first = await count()
 check(first >= 2, `two achievements unlocked (${first})`)
 // 1. evicted by the robot: the count is kept
@@ -26,7 +26,7 @@ await enterChaos(p); await p.waitForTimeout(1200)
 check((await count()) === afterEvict, `kept after a normal exit (${await count()}, was ${afterEvict})`)
 // 3. refresh: kept, and a new one adds to it
 const before = await count()
-await p.keyboard.type('coffee'); await p.waitForTimeout(1500)
+await sayWord(p, 'coffee'); await p.waitForTimeout(1500)
 check((await count()) === before + 1, 'one more unlocked')
 await p.reload({ waitUntil: 'networkidle' })
 await enterChaos(p); await p.waitForTimeout(1200)

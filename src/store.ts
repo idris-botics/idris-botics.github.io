@@ -12,9 +12,9 @@ type State = {
   /** True after the pet robot threw the visitor out of Chaos mode; Calm shows a notice until dismissed. */
   evicted: boolean
   setEvicted: (v: boolean) => void
-  /** The wish voucher window (chaos/wish): 'due' waits for a clear screen, 'view' was asked for from the achievements list. */
-  wish: 'due' | 'view' | null
-  setWish: (v: 'due' | 'view' | null) => void
+  /** The wish voucher window (chaos/wish): 'due' waits for a clear screen, 'view' was asked for from the achievements list, 'test' is the owner's sample. */
+  wish: 'due' | 'view' | 'test' | null
+  setWish: (v: 'due' | 'view' | 'test' | null) => void
 }
 
 const initialLang = (): Lang => {

@@ -1,6 +1,6 @@
 // Chaos: the achievements counter starts empty and counts to 13, and typing "coffee" runs the whole sequence. Usage: node tests/chaos-coffee.mjs [url]
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 
 const url = process.argv[2] ?? 'http://localhost:5199/'
 const b = await chromium.launch()
@@ -17,7 +17,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
   await enterChaos(p)
   await p.waitForTimeout(2500)
   check((await p.locator('.ach').count()) === had, `${name}: ${had ? 'only the crawl achievement' : 'no achievements'} shown on first entry`)
-  await p.keyboard.type('coffee', { delay: 40 })
+  await sayWord(p, 'coffee')
   await p.waitForSelector('.coffee-brew', { timeout: 3000 })
   check(true, `${name}: brewing bar appears`)
   await p.waitForSelector('.coffee-flood', { timeout: 5000 })
@@ -28,7 +28,7 @@ for (const [name, w, h] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
   await p.waitForTimeout(500)
   const txt = await p.locator('.ach').innerText()
   check(new RegExp(`\\b${had + 1}/${total}`).test(txt), `${name}: achievements read ${had + 1}/${total} (${txt.replace(/\s+/g, ' ')})`)
-  for (let i = 0; i < 4; i++) { await p.keyboard.type('coffee', { delay: 20 }); await p.waitForTimeout(300) }
+  for (let i = 0; i < 4; i++) { await sayWord(p, 'coffee'); await p.waitForTimeout(300) }
   await p.waitForTimeout(500)
   check(errs.length === 0, `${name}: no page errors ${errs.join('|')}`)
   await p.screenshot({ path: `tests/out/redesign/coffee-${name}.png` })

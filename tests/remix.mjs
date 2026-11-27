@@ -1,7 +1,7 @@
 // Remix: after every achievement the hidden words stop doing what they say. It is remembered, and it has a switch.
 // node --experimental-strip-types tests/remix.mjs [url]
 import { chromium } from '@playwright/test'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 import { ACH_NAMES } from '../src/chaos/secretsRegistry.ts'
 
 const url = process.argv[2] ?? 'http://localhost:4173/'
@@ -22,14 +22,14 @@ const catClip = (p) => p.evaluate(() => { const v = document.querySelector('.cli
 // without remix: "cat" opens the cat clip
 {
   const { ctx, p } = await open(null)
-  await p.keyboard.type('cat'); await p.waitForTimeout(1500)
+  await sayWord(p, 'cat'); await p.waitForTimeout(1500)
   check(await catClip(p), 'normally the word cat opens the cat clip')
   await ctx.close()
 }
 // remix on: it does not, and the game says so
 {
   const { ctx, p, errs } = await open('1')
-  await p.keyboard.type('cat'); await p.waitForTimeout(1800)
+  await sayWord(p, 'cat'); await p.waitForTimeout(1800)
   check(!(await catClip(p)), 'with remix on, the word cat no longer opens the cat clip')
   check(/remix/i.test(await p.locator('.toast').first().innerText().catch(() => '')), 'and the pet robot says remix is on')
   await p.locator('.ach button').first().click().catch(() => {})
@@ -44,7 +44,7 @@ const catClip = (p) => p.evaluate(() => { const v = document.querySelector('.cli
   await p.locator('.ach button').first().click()
   await p.locator('.remix-btn').click(); await p.waitForTimeout(300)
   check((await p.evaluate(() => localStorage.getItem('chaos-remix'))) === '0', 'the switch turns remix off and remembers it')
-  await p.keyboard.type('cat'); await p.waitForTimeout(1500)
+  await sayWord(p, 'cat'); await p.waitForTimeout(1500)
   check(await catClip(p), 'with remix off the word cat opens the cat clip again')
   await ctx.close()
 }

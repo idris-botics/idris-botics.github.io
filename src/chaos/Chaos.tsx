@@ -42,6 +42,9 @@ import { resetSudoRun } from './sudo/state'
 import sudoText from '../content/jokes/sudo.json'
 import Wipe from './Wipe'
 import { onAward } from './awardChannel'
+import { ownerTools, sudoOn } from '../lab'
+import { wordCounts } from './words'
+import { followRobot } from './bubbleFollow'
 import { issueWish, loadWish, subscribeWish, wishPending } from './wish/voucher'
 import { WISH_TEXT } from './wish/text'
 
@@ -328,7 +331,7 @@ export default function Chaos() {
   useEffect(() => {
     const d = dock.current
     if (caf !== 'wired' || !d || reduced()) return
-    let x = 0, y = 0, tx = 0, ty = 0, raf = 0, last = 0, lastToast: Element | null = null
+    let x = 0, y = 0, raf = 0, last = 0
     const sp = 230 + Math.random() * 110, a = (Math.PI / 6 + Math.random() * (Math.PI / 6)) + Math.floor(Math.random() * 4) * (Math.PI / 2) // always diagonal, so it covers the whole screen
     let vx = Math.cos(a) * sp, vy = Math.sin(a) * sp
     const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -341,14 +344,7 @@ export default function Chaos() {
       if (x < minX) { x = minX; vx = Math.abs(vx) } else if (x > maxX) { x = maxX; vx = -Math.abs(vx) }
       if (y < minY) { y = minY; vy = Math.abs(vy) } else if (y > maxY) { y = maxY; vy = -Math.abs(vy) }
       if (Math.random() < dt * 1.5) { vx += (Math.random() - 0.5) * 180; vy += (Math.random() - 0.5) * 180; const m = Math.hypot(vx, vy) || 1, k = clamp(m, 200, 380) / m; vx *= k; vy *= k }
-      d.style.translate = `${x}px ${y}px`
-      const t = document.querySelector<HTMLElement>('.toast')
-      if (t) {
-        if (t !== lastToast) { tx = 0; ty = 0; lastToast = t }
-        const br = t.getBoundingClientRect(), nl = br.left - tx, nt = br.top - ty
-        tx = clamp(x, 8 - nl, innerWidth - 8 - br.width - nl); ty = clamp(y, 8 - nt, innerHeight - 8 - br.height - nt)
-        t.style.translate = `${tx}px ${ty}px`
-      }
+      d.style.translate = `${x}px ${y}px` // its speech bubble follows by itself (bubbleFollow.ts)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -357,9 +353,11 @@ export default function Chaos() {
       // home again: the robot glides back to its corner
       d.style.transition = 'translate .9s ease-out'; d.style.translate = '0 0'
       window.setTimeout(() => { d.style.transition = ''; d.style.translate = '' }, 1000)
-      const t = document.querySelector<HTMLElement>('.toast'); if (t) { t.style.transition = 'translate .9s ease-out'; t.style.translate = '0 0' }
     }
   }, [caf])
+
+  // wherever the robot goes (coffee, the cookie pile), what it says goes with it
+  useEffect(() => (dock.current ? followRobot(dock.current) : undefined), [])
 
   // caffeinated: the pet robot talks every 5 to 8 s, in its own voice; when it wears off it says so and crashes with a sigh
   useEffect(() => {
@@ -485,7 +483,7 @@ export default function Chaos() {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return
       kBuf = [...kBuf, e.key].slice(-10)
-      tBuf = (tBuf + e.key.toLowerCase()).slice(-4)
+      tBuf = wordCounts(e) ? (tBuf + e.key.toLowerCase()).slice(-4) : '' // with the console on, the word needs it; the Konami code never does
       if (kBuf.join() === KONAMI.join() || tBuf === 'roll') {
         kBuf = []; tBuf = ''
         if (spinning) return
@@ -593,7 +591,13 @@ export default function Chaos() {
   useEffect(() => {
     if (!on('cookieBanner')) return
     try { if (sessionStorage.getItem('cookie')) return } catch { /* ignore */ }
-    const id = setTimeout(() => { if (feastRef.current || stuffedRef.current) return; cookieVariant.current = 0; startCookie(); noteEvent() }, 20000 + Math.random() * 70000) // on its own, no first press needed
+    let id = 0
+    const arrive = () => {
+      if (document.querySelector('.sudo-reveal, .wish')) { id = window.setTimeout(arrive, 4000); return }
+      if (feastRef.current || stuffedRef.current) return
+      cookieVariant.current = 0; startCookie(); noteEvent()
+    }
+    id = window.setTimeout(arrive, 20000 + Math.random() * 70000) // on its own, no first press needed
     return () => clearTimeout(id)
   }, [noteEvent])
   const closeCookie = () => { setCookie(false); try { sessionStorage.setItem('cookie', '1') } catch { /* ignore */ } }
@@ -757,7 +761,7 @@ export default function Chaos() {
   useEffect(() => {
     let buf = ''
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return
+      if (!wordCounts(e) || (e.target as HTMLElement).closest('input, textarea, select')) return
       buf = (buf + e.key.toLowerCase()).slice(-6)
       if (buf !== 'cookie') return
       buf = ''
@@ -778,7 +782,7 @@ export default function Chaos() {
     if (!on('omae')) return
     let buf = '', showing = false
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return
+      if (!wordCounts(e) || (e.target as HTMLElement).closest('input, textarea, select')) return
       buf = (buf + e.key.toLowerCase()).slice(-4)
       if (buf !== 'omae' || showing) return // every time it is typed, unless it is already on screen
       buf = ''
@@ -799,13 +803,14 @@ export default function Chaos() {
     if (id === 'moon') { document.querySelector<HTMLElement>('.moon')?.click(); return }
     typeWord(id)
   }, [])
-  // remix: a real typed word is caught on its last letter (before any gag sees it) and a different gag runs instead
+  // remix: a real typed word is caught on its last letter (before any gag sees it) and a different gag runs instead.
+  // With the console on, typed words do nothing and the console does the dealing.
   useEffect(() => {
-    if (!remix) return
+    if (!remix || sudoOn()) return
     let buf = '', told = false
     const k = (e: KeyboardEvent) => {
       if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
-      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.documentElement.matches('.sudo-open, .wish-open')) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.documentElement.classList.contains('wish-open')) return
       buf = (buf + e.key.toLowerCase()).slice(-6)
       const w = endsWithWord(buf)
       if (!w) return
@@ -819,6 +824,8 @@ export default function Chaos() {
   }, [remix, fireWord, sayText])
   // the wish voucher (wish/voucher.ts): issued the moment everything this device offers has been found (the legendary line is not needed).
   // This effect must stay above the Remix one: the voucher is stored first, and Remix then waits until it has been closed.
+  // fetched a little after Chaos starts, so a voucher that is earned never waits for the network
+  useEffect(() => { const id = window.setTimeout(() => { void import('./wish/Wish').catch(() => {}) }, 5000); return () => clearTimeout(id) }, [])
   const wish = useStore((s) => s.wish)
   const setWish = useStore((s) => s.setWish)
   const [voucher, setVoucher] = useState(() => loadWish())
@@ -859,6 +866,18 @@ export default function Chaos() {
       if ((e.target as HTMLElement).closest?.('input, textarea, select') || e.key.length !== 1) return
       buf = (buf + e.key.toLowerCase()).slice(-9)
       if (buf === 'remixtest') { buf = ''; if (!document.querySelector('.remix-flush')) { setFlushReal(false); setFlushRun(Math.max(1, remixRuns())); setFlushing(true) } }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+
+  // for the owner only: type votest to look at a sample wish voucher (marked as a test, never stored, no achievement or voucher used up)
+  useEffect(() => {
+    let buf = ''
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || e.key.length !== 1) return
+      buf = (buf + e.key.toLowerCase()).slice(-6)
+      if (buf === 'votest') { buf = ''; if (ownerTools() && !useStore.getState().wish && !wishPending()) useStore.getState().setWish('test') }
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
@@ -908,7 +927,8 @@ export default function Chaos() {
     }
     const ran = (e: Event) => runRoot((e as CustomEvent<{ id: string }>).detail.id)
     const wiping = () => { if (!quietRef.current && !flushingRef.current) { setToast(null); setWipe(true) } }
-    const list = [['portfolio:say', spoken], ['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as const
+    // the console's requests are only heard when there is a console: otherwise a line in the browser's tools could run them
+    const list: [string, (e: Event) => void][] = [['portfolio:say', spoken], ...(sudoOn() ? [['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as [string, (e: Event) => void][] : [])]
     for (const [n, f] of list) addEventListener(n, f)
     const unaward = onAward(award) // not a window event: a page-wide event would let anyone award anything from the browser's console
     return () => { unaward(); for (const [n, f] of list) removeEventListener(n, f) }
@@ -929,7 +949,7 @@ export default function Chaos() {
     if (!on('coffee')) return
     let buf = ''
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select')) return
+      if (!wordCounts(e) || (e.target as HTMLElement).closest('input, textarea, select')) return
       buf = (buf + e.key.toLowerCase()).slice(-6)
       if (buf === 'coffee') { buf = ''; setCoffee((c) => ({ n: c.n + 1 })) }
     }

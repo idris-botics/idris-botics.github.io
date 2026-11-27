@@ -3,7 +3,7 @@ import { links } from '../../content'
 import { markHelped } from '../hintsStore'
 import { SECRETS, nextToHint, secretsFor, totalFor } from '../secretsRegistry'
 import { WISH_TEXT } from './text'
-import { WISH_KEY, addMonths, claimBody, claimLink, dayOf, expired, forgetWish, issueWish, loadWish, markWishSeen, qualifies, subscribeWish, wishNeeds, wishPending } from './voucher'
+import { WISH_KEY, addMonths, claimBody, claimLink, claimSubject, dayOf, expired, forgetWish, isSample, issueWish, loadWish, markWishSeen, qualifies, sampleVoucher, subscribeWish, wishNeeds, wishPending } from './voucher'
 
 const mem = () => {
   const m = new Map<string, string>()
@@ -130,6 +130,21 @@ describe('dates', () => {
     expect(expired(v, new Date(2027, 4, 28, 0, 1))).toBe(true)
   })
   it('uses the local calendar day', () => { expect(dayOf(new Date(2027, 0, 5, 0, 30))).toBe('2027-01-05') })
+})
+
+describe('the sample (votest)', () => {
+  it('looks like a voucher, says it is a test everywhere, and uses nothing up', () => {
+    const v = sampleVoucher(NOW)
+    expect(v.code).toBe('WISH-20261127-TEST00')
+    expect(isSample(v)).toBe(true)
+    expect(claimSubject(v, 'en')).toBe('[TEST] Wish claim WISH-20261127-TEST00')
+    expect(claimBody(v, 'en').startsWith('(A test voucher: not a real claim.)')).toBe(true)
+    expect(loadWish()).toBeNull() // never stored
+    expect(wishPending()).toBe(false)
+    const real = issueWish(needed(true), true, NOW)! // the real one is still to be had
+    expect(isSample(real)).toBe(false)
+    expect(claimSubject(real, 'en')).not.toContain('TEST')
+  })
 })
 
 describe('the words and the claim email', () => {

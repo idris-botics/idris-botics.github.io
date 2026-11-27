@@ -96,7 +96,7 @@
     { "en": "Somebody here could be root. Statistically it is not me.", "ja": "ここにいる誰かは root になれます。確率的に、私ではありません。" },
     { "en": "Linux people already know what to type. Everyone else: s, then u. I have said too much.", "ja": "Linux の人は何を打つかご存じです。ほかの皆さん：まず s、次に u。しゃべりすぎました。" }
   ],
-  "teach": { "en": "You typed that without permission. Bold. Next time, type sudo and I will do it properly.", "ja": "許可なしで打ちましたね。大胆です。次は sudo と打てば、ちゃんとやります。" },
+  "teach": { "en": "You typed that without permission. Bold. Type sudo first, and I will do it properly.", "ja": "許可なしで打ちましたね。大胆です。まず sudo と打てば、ちゃんとやります。" },
   "msg": {
     "needChaos": { "en": "No effects out here in the lobby. Finish the warnings, then ask again.", "ja": "ロビーでは効果は出せません。警告を終えてから、もう一度どうぞ。" },
     "busy": { "en": "Something is already on screen. Even root waits its turn.", "ja": "画面ではもう何か起きています。root でも順番は守ります。" },
@@ -130,7 +130,7 @@
     "stamp": { "en": "ACCESS GRANTED: sudo estop", "ja": "アクセス許可：sudo estop" },
     "robot": { "en": "Congratulations. You may now ignore my warnings. Responsibly. Or not. I am a robot, not a cop.", "ja": "おめでとうございます。これで私の警告を無視できます。節度を持って。持たなくても。私はロボットで、警察ではありません。" },
     "toast": { "en": "Achievement unlocked: Survived the crawl", "ja": "実績解除：クロールを生き延びた" },
-    "skip": { "en": "Tap or press Escape to skip", "ja": "タップか Escape でスキップ" }
+    "ok": { "en": "OK", "ja": "OK" }
   },
   "results": {
     "moon": { "en": "moon: gravity has been notified... done (exit 0)", "ja": "moon：重力に通知しました... 完了 (exit 0)" },

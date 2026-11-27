@@ -17,7 +17,7 @@ import Scout from '../../Scout'
 import Reveal from './Reveal'
 import Sandwich from './Sandwich'
 import { onCrawlSurvived } from './signals'
-import { estopUnlocked, noteSudoUse, sudoEverUsed, unlockEstop } from './state'
+import { estopUnlocked, noteSudoUse, unlockEstop, revealDue, revealSeen } from './state'
 import {
   PROMPT, complete, createBags, createHistory, distance, joinPageSudo, keepLast, manPage, resolve, typeDuration, typesInstantly,
 } from './logic'
@@ -28,7 +28,7 @@ type Kind = 'in' | 'out' | 'robot' | 'man' | 'head' | 'row' | 'indent' | 'snack'
 type Line = { id: number; kind: Kind; text: string; typed: boolean; quick?: boolean }
 
 // This visit's console: it keeps its history while the window is closed, and across Restore order. Nothing is stored.
-const visit = { lines: [] as Line[], history: createHistory(), welcomed: false, taught: false, nextId: 1, refused: 0, echoed: new Set<number>() }
+const visit = { lines: [] as Line[], history: createHistory(), welcomed: false, nudged: -60000, nextId: 1, refused: 0, echoed: new Set<number>() }
 const draw = createBags()
 const P = data as unknown as {
   welcome: L[]; help: L[]; errors: L[]; warm: L[]; refusals: L[]; asides: L[]; bugs: L[]; exit: L[]; repeat: L[]; teach: L
@@ -44,6 +44,11 @@ const RUN_DELAY = 1000 // the window leaves a second after a hidden word, so the
 const QUICK_MS = 520 // its one-line result types faster than the rest, so there is time to read it before the window goes
 const LEAVE_MS = 180 // the window's way out; the effect starts only when it has gone
 const BREATH_MS = 60
+/** The first-time news about estop waits for all of these to be gone, then for a short quiet moment. */
+const REVEAL_WAITS = `.gate, .intro, .end-party, .end-card, .wish, .sudo-win, .cookie, .page, html.shake, ${OVERLAYS}`
+const REVEAL_SETTLE = 500
+/** At least this long between two "that needs sudo" lines. */
+const NUDGE_GAP = 9000
 
 type Where = 'notice' | 'crawl' | 'halted' | 'questions' | 'chaos'
 /** Where the visitor is standing, read from the page: the warning screens are not part of this component. */
@@ -78,6 +83,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
   const [leaving, setLeaving] = useState(false) // on its way out: still on screen, no longer in charge
   const leaveTimer = useRef(0)
   const [reveal, setReveal] = useState(false)
+  const [due, setDue] = useState(revealDue) // earned, and not yet told
   const [bubble, setBubble] = useState('') // the pet robot's line on the warning screens, where Chaos (and its robot) is not up yet
   const [announced, setAnnounced] = useState<{ id: number; text: string }[]>([])
   const [text, setText] = useState('')
@@ -145,7 +151,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
   }, [gone])
 
   const show = useCallback((viaTyping: boolean) => {
-    if (document.querySelector('.wipe, .remix-flush, .wish')) return
+    if (document.querySelector('.wipe, .remix-flush, .wish, .sudo-reveal')) return
     if (leaveTimer.current) gone() // asked for again while it was leaving: finish that first
     fromPage.current = viaTyping
     back.current = document.activeElement as HTMLElement | null
@@ -156,7 +162,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
   }, [print, gone])
 
   // typed on the page: "sudo" opens the console; during the crawl a bare "estop" gets a nudge; a hidden word typed the plain way
-  // teaches sudo, once a visit, and never again to somebody who has used it
+  // does nothing but have the robot say that it needs sudo
   useEffect(() => {
     let buf = ''
     const k = (e: KeyboardEvent) => {
@@ -174,7 +180,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
       const plain = commandSecrets().find((s) => !s.requiresUnlock && s.trigger.kind === 'word' && buf.endsWith(s.command!))
       if (plain) {
         buf = ''
-        if (!visit.taught && !sudoEverUsed()) { visit.taught = true; robotSays(t(P.teach), { ms: 7000, later: true }) }
+        if (performance.now() - visit.nudged > NUDGE_GAP) { visit.nudged = performance.now(); robotSays(t(P.teach), { ms: 7000, later: true }) }
       }
     }
     // before every other listener, so a plain word is seen even when Remix swallows it
@@ -207,9 +213,23 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
     if (!isKeyboardDevice()) return
     const first = unlockEstop()
     recordAchievement('survived-crawl')
-    // a beat first, so the next screen has arrived before the terminal drops onto it
-    if (first) later(300, () => setReveal(true))
+    if (first) setDue(true) // told once they are inside, not over the questions
   }), [close])
+
+  // the news waits until the visitor is in: no warning screens, no entry banner, nothing else on the screen, and somebody looking
+  useEffect(() => {
+    if (!due || gate || reveal) return
+    let since = 0
+    const id = window.setInterval(() => {
+      if (document.hidden || document.querySelector(REVEAL_WAITS)) { since = 0; return }
+      since ||= performance.now()
+      if (performance.now() - since < REVEAL_SETTLE) return
+      clearInterval(id)
+      setReveal(true)
+    }, 100)
+    return () => clearInterval(id)
+  }, [due, gate, reveal])
+  const revealDone = useCallback(() => { revealSeen(); setDue(false); setReveal(false) }, [])
 
   // --- commands -----------------------------------------------------------------------------------------------------------------------------
   const found = () => foundIds()
@@ -433,7 +453,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
         <div className="sudo-say" aria-hidden="true" onClick={() => setBubble('')}><p>{bubble}</p><Scout size={56} pose="look" /></div>,
         host,
       )}
-      {reveal && <Reveal lang={lang} onDone={() => setReveal(false)} />}
+      {reveal && !gate && <Reveal lang={lang} onDone={revealDone} />}
     </>
   )
 }

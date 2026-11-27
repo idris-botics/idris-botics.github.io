@@ -19,6 +19,7 @@ import { personal } from './personal'
 import { restoreHome, useRoute } from './route'
 import { preShell } from './preShell'
 import { isKeyboardDevice } from './chaos/device'
+import { labOn, ownerTools, sudoOn } from './lab'
 
 /** The hero picture is a 15 s muted loop built from real build photos and simulation footage. Reduced motion shows the first frame and a play button. */
 function HeroReel({ lang }: { lang: 'en' | 'ja' }) {
@@ -215,6 +216,18 @@ export default function App() {
     return () => removeEventListener('keydown', k)
   }, [mode, gate, setEvicted, toggleMode])
   // pointing at the Chaos button fetches what it needs; with a keyboard that includes the console, so a quick typist loses nothing
+  // for the owner only, in test mode: type labreset to start this device again from nothing, to see first-time things again
+  useEffect(() => {
+    if (!ownerTools()) return
+    let buf = ''
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || e.key.length !== 1) return
+      buf = (buf + e.key.toLowerCase()).slice(-8)
+      if (buf === 'labreset') { buf = ''; void import('./chaos/labReset').then((m) => m.labReset()) }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
   const warm = () => { void import('./chaos/Chaos'); if (isKeyboardDevice()) void import('./chaos/sudo/Sudo') }
 
   return (
@@ -373,7 +386,8 @@ export default function App() {
       </div>
 
       {mode === 'chaos' && <ChaosGuard key="chaos"><Suspense fallback={null}><Chaos /></Suspense></ChaosGuard>}
-      {(gate || mode === 'chaos') && <ChaosGuard key="sudo"><Suspense fallback={null}><Sudo lang={lang} gate={gate} /></Suspense></ChaosGuard>}
+      {sudoOn() && (gate || mode === 'chaos') && <ChaosGuard key="sudo"><Suspense fallback={null}><Sudo lang={lang} gate={gate} /></Suspense></ChaosGuard>}
+      {labOn() && <p className="lab-tag">Test mode · only on this device</p>}
       {/* outside the Chaos layer: the last secret can be the one that throws the visitor out, and the voucher must still arrive */}
       {wish && <ChaosGuard key="wish"><Suspense fallback={null}><Wish lang={lang} /></Suspense></ChaosGuard>}
     </>

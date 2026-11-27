@@ -4,7 +4,7 @@
 // A local url may serve either build; the published site must never carry a test shortcut.
 import { chromium, devices } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
-import { enterChaos } from './enter-chaos.mjs'
+import { enterChaos, sayWord } from './enter-chaos.mjs'
 import { SECRETS, secretsFor } from '../src/chaos/secretsRegistry.ts'
 
 const base = process.argv[2] ?? 'http://localhost:4173/'
@@ -20,7 +20,21 @@ const errors = []
 const TEXT = 'All achievements found. Idris now owes you one small wish. The robot witnessed it.'
 const FINE = 'Reasonable, legal and Idris-sized. No wishing for more wishes. Idris may say no. Valid for 6 months.'
 const TEASE = '??? a prize for the thorough.'
-const ids = (keyboard) => secretsFor(keyboard).map((s) => s.ach)
+// While sudo is hidden (src/lab.ts) a computer offers what a phone does. The site under test says which it is by its own counter.
+const SUDO = await (async () => {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
+  await ctx.addInitScript(() => { for (const k of ['rolled', 'cena', 'cookie', 'bugs']) sessionStorage.setItem(k, '1'); localStorage.setItem('chaos-progress', JSON.stringify({ schema: 1, updated: 1, found: { moon: { found: true, at: 1, help: 0 } } })) })
+  if (live) await ctx.route(/hero-reel[^/]*\.(mp4|webm)/, (r) => r.abort())
+  const p = await ctx.newPage()
+  await p.goto(base, { waitUntil: 'load', timeout: 90000 })
+  await enterChaos(p)
+  await p.locator('.ach > .btn').first().waitFor({ timeout: 30000 })
+  const text = await p.locator('.ach > .btn').first().innerText()
+  await ctx.close()
+  return /\/\s*28\b/.test(text)
+})()
+console.log(SUDO ? '(this site has the sudo console on)' : '(sudo is hidden on this site: computers count what phones count)')
+const ids = (keyboard) => secretsFor(keyboard && SUDO).map((s) => s.ach)
 const needs = (keyboard) => ids(keyboard).filter((a) => a !== 'legend')
 const without = (list, ...drop) => list.filter((a) => !drop.includes(a))
 const OLD_VOUCHER = { code: 'WISH-20260101-ABC123', issued: '2026-01-01', expires: '2026-07-01', clean: true, legend: false, seen: true }
@@ -72,7 +86,7 @@ const chaos = async (opts, { endCard = true } = {}) => {
 }
 const focusPage = (p) => p.evaluate(() => document.activeElement?.blur?.())
 const summonThenClose = async (p) => {
-  await focusPage(p); await type(p, 'idris')
+  await focusPage(p); await sayWord(p, 'idris')
   const up = await seen(p, '.summon', 6000)
   await wait(p, 1500)
   const early = await count(p, '.wish-card')
@@ -82,8 +96,10 @@ const summonThenClose = async (p) => {
 }
 const closeVoucher = async (p) => { await p.keyboard.press('Escape'); return gone(p, '.wish', 4000) }
 const openList = async (p) => { await p.locator('.ach > .btn').first().click(); await wait(p, 300) }
+const NEEDS_SUDO = ['console-last', 'wipe-last', 'computer-with-phone-set']
 const section = async (name, fn) => {
   if (ONLY && !ONLY.includes(name)) return
+  if (!SUDO && NEEDS_SUDO.includes(name)) { console.log(`--- ${name} (skipped: needs sudo)`); return }
   console.log(`--- ${name}`)
   try { await fn() } catch (e) { check(false, `${name} threw: ${e.message.split('\n')[0]}`) }
 }
@@ -159,7 +175,7 @@ await section('computer', async () => {
   check(q.get('subject').includes(v.code) && q.get('body').includes(v.code) && q.get('body').includes(v.issued), 'with the code and the date filled in')
   check(q.get('body').includes('Which secret took you longest?') && q.get('body').includes('Solved clean'), 'and the question, and how it was solved')
   check(await p.evaluate(() => document.activeElement?.classList.contains('wish-card')), 'focus is on the card, so a stray Enter opens no mail program')
-  await focusPage(p); await type(p, 'coffee'); await type(p, 'sudo'); await wait(p, 900)
+  await focusPage(p); await sayWord(p, 'coffee'); await type(p, 'sudo'); await wait(p, 900)
   check((await count(p, '.coffee-brew, .coffee-flood, .sudo-win')) === 0, 'typing behind the voucher does nothing')
   for (let i = 0; i < 7; i++) await p.keyboard.press('Tab')
   check(await p.evaluate(() => !!document.activeElement?.closest('.wish-card')), 'Tab stays inside the voucher')
@@ -234,7 +250,7 @@ await section('remix', async () => {
 
 await section('second-run', async () => {
   const { ctx, p } = await chaos({ found: without(ids(true), 'idris'), voucher: OLD_VOUCHER })
-  await focusPage(p); await type(p, 'idris')
+  await focusPage(p); await sayWord(p, 'idris')
   await seen(p, '.remix-statement', 8000)
   check((await count(p, '.remix-statement')) === 1, 'a later run: Remix flushes at once, as before')
   await wait(p, 2500)
@@ -329,6 +345,13 @@ await section('restore-code', async () => {
   await p.locator('.hb-code input').fill(code); await p.locator('.hb-code button[type="submit"]').click()
   await closeEndCard(p)
   check(await seen(p, '.wish-card', 12000), 'a restored save code with everything in it earns the voucher too')
+  if (!(await count(p, '.wish-card'))) {
+    const all = ['.gate', '.intro', '.clip', '.rick', '.cena', '.omae', '.summon', '.coffee-brew', '.coffee-flood', '.cookie', '.cookie-storm', '.nani-storm', '.boom', '.crash', '.finale', '.remix-flush', '.pile-note', '.wait-note', '.blank-site', '.wipe', '.sudo-win', '.sudo-reveal', '.end-party', '.end-card', '.chaos-layer.barrel', 'html.all-visible', 'html.rolling', 'html.shake', '.wish']
+    const look = () => p.evaluate((q) => JSON.stringify({ up: q.filter((x) => document.querySelector(x)), hidden: document.hidden, mode: document.documentElement.dataset.mode, wishFiles: performance.getEntriesByType('resource').filter((r) => /Wish-/.test(r.name)).map((r) => `${r.name.split('/').pop()} ${Math.round(r.startTime)}+${Math.round(r.duration)}ms`) }), all)
+    console.log('state at 12s', await look())
+    const t0 = Date.now(); const late = await seen(p, '.wish-card', 60000)
+    console.log('state later', late ? `appeared after ${Date.now() - t0} ms more` : 'never appeared', await look())
+  }
   await ctx.close()
 })
 
@@ -459,6 +482,7 @@ await section('sizes', async () => {
   for (const [w, h] of [[320, 568], [1024, 600], [844, 390], [1920, 1080]]) {
     const { ctx, p } = await chaos({ found: ['moon'], voucher: { ...OLD_VOUCHER, expires: '2099-01-01', seen: false }, device: { viewport: { width: w, height: h } } }, { endCard: false })
     await seen(p, '.wish-card', 8000); await wait(p, 900)
+    await p.waitForFunction(() => document.querySelector('.wish-card').getAnimations({ subtree: true }).every((a) => a.playState === 'finished'), null, { timeout: 5000 }).catch(() => {}) // the stamp, still landing, counts as extra width
     const m = await p.evaluate(() => {
       const c = document.querySelector('.wish-card'), r = c.getBoundingClientRect()
       const x = document.querySelector('.wish-x').getBoundingClientRect()
@@ -496,8 +520,7 @@ await section('ja', async () => {
     await wait(p, 80)
   }
   await seen(p, '.ach', 30000)
-  const reveal = p.locator('.sr-stack')
-  if (await reveal.waitFor({ timeout: 1500 }).then(() => true, () => false)) { await reveal.dispatchEvent('pointerdown'); await gone(p, '.sudo-reveal') }
+  if (await p.locator('.sudo-reveal').waitFor({ timeout: 6000 }).then(() => true, () => false)) { await p.keyboard.press('Escape'); await gone(p, '.sudo-reveal') }
   await wait(p, 2000)
   await openList(p)
   await p.locator('.wish-reopen').click()
