@@ -1,5 +1,8 @@
 /* Chaos-only styles (loaded with the lazy Chaos chunk). */
 html.rolling, html.rolling body { overflow-x: clip; } /* the corners of the spinning page must not add scrollbars */
+/* nothing thrown sideways (the letters of the scattered name) may widen the page: a phone would resize it, and everything pinned to the
+   screen would jump, sometimes from under a finger */
+html[data-mode="chaos"] main { overflow-x: clip; }
 
 .intro { position: fixed; inset: 0; z-index: 200; pointer-events: none; display: grid; place-items: center; background: color-mix(in srgb, #ff3b30 16%, transparent); animation: glitch .25s steps(2) 5, fadeout .4s 1.2s forwards; }
 .intro-box { background: #14161a; color: #ff7a45; font: 700 clamp(14px, 3vw, 24px) var(--font-mono); border: 3px solid #ff7a45; padding: 16px 22px; border-radius: 12px; text-align: center; max-width: 80vw; }
@@ -63,6 +66,11 @@ h1[data-name][data-prank] .ltr { transform: translate(var(--tx), var(--ty)) rota
 .ach { position: fixed; left: 12px; bottom: clamp(140px, 14vw, 168px); z-index: 56; }
 .ach ul { list-style: none; margin: 6px 0 0; padding: 8px 14px; background: var(--card); color: var(--ink); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 4px 4px 0 var(--ink); font-size: 14px; }
 .ach li::before { content: '★ '; color: #ff7a45; }
+/* the one hint that there is something for finding everything; it stays at the foot of a long list */
+.ach li.wish-tease { position: sticky; bottom: -8px; margin: 4px -14px -8px; padding: 7px 14px 9px; background: var(--card); border-top: 2px dashed var(--ink); font: 14px var(--font-mono); }
+.ach li.wish-tease::before { content: none; }
+.ach .btn.wish-reopen { background: #ffd45e; color: #26221f; border-color: #26221f; font-weight: 700; font-size: 14px; }
+@media (min-width: 701px) { .ach .btn.wish-reopen { margin-bottom: 6px; } }
 
 @keyframes shardfall { 0% { transform: none; } 25% { transform: translate(calc(var(--tx) * .2), -10px) rotate(calc(var(--rot) * .2)); } 100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)); opacity: .15; } }
 .shard { display: inline-block; animation: shardfall 1.6s cubic-bezier(.5, 0, 1, .6) forwards; }
@@ -308,10 +316,14 @@ html.hitstop *, html.hitstop *::before, html.hitstop *::after { animation-play-s
 .corner-fab { position: fixed; left: max(8px, env(safe-area-inset-left)); top: calc(64px + env(safe-area-inset-top, 0px)); z-index: 610; width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
 @media (max-width: 700px) {
   html.has-corner .sfx-btn, html.has-corner .ach { display: none; }
-  html.corner-open .sfx-btn, html.corner-open .ach { display: flex; position: fixed; left: max(8px, env(safe-area-inset-left)) !important; right: auto !important; width: 44px !important; height: 44px !important; min-height: 44px !important; z-index: 610; }
-  html.corner-open .sfx-btn { top: calc(112px + env(safe-area-inset-top, 0px)) !important; }
-    html.corner-open .ach { top: calc(160px + env(safe-area-inset-top, 0px)); bottom: auto; width: auto !important; }
-  html.corner-open .ach .btn { min-height: 44px; }
+  html.corner-open .sfx-btn { display: flex; position: fixed; left: max(8px, env(safe-area-inset-left)) !important; right: auto !important; width: 44px !important; height: 44px !important; min-height: 44px !important; z-index: 610; top: calc(112px + env(safe-area-inset-top, 0px)) !important; }
+  /* the achievements: a column below the sound button, as tall as its content, the list scrolling inside it (the !important beats the
+     older small-screen rule in index.css that parks the button at the other edge) */
+  html.corner-open .ach { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; position: fixed; left: max(8px, env(safe-area-inset-left)) !important; right: auto !important; top: calc(164px + env(safe-area-inset-top, 0px)) !important; bottom: auto !important; max-height: calc(100vh - 244px); max-height: calc(100dvh - 244px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); z-index: 610; text-align: left; }
+  html.corner-open .ach .btn { min-height: 44px; flex: none; }
+  html.corner-open .ach ul { flex: 0 1 auto; min-height: 0; box-sizing: border-box; width: min(300px, calc(100vw - 20px)); margin: 0; font-size: 14px; overflow-y: auto; overscroll-behavior: contain; }
+  /* while the list is being read, the command box steps aside */
+  html.corner-open:has(.ach ul) .cmdbox { display: none; }
 }
 .mc-led { display: inline-flex; gap: 10px; align-items: center; min-height: 44px; padding: 0 4px; background: none; border: 0; cursor: pointer; color: var(--ink); font: 12px var(--font-mono); touch-action: manipulation; }
 .mc-led i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--ink); background: #5a2a2a; transition: background-color 60ms linear, box-shadow 60ms linear; }

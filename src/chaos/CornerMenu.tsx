@@ -22,9 +22,12 @@ export default function CornerMenu({ lang }: { lang: 'en' | 'ja' }) {
   }, [phone, open])
   useEffect(() => {
     if (!open) return
-    const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.corner-fab, .sfx-btn, .ach')) setOpen(false) }
+    // the command box is part of the menu: closing on its own pointerdown would hide the chip before the tap could land
+    const out = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.corner-fab, .sfx-btn, .ach, .cmdbox')) setOpen(false) }
+    const done = () => setOpen(false) // the command box has run a word: the effect gets the whole screen
     addEventListener('pointerdown', out)
-    return () => removeEventListener('pointerdown', out)
+    addEventListener('portfolio:corner-close', done)
+    return () => { removeEventListener('pointerdown', out); removeEventListener('portfolio:corner-close', done) }
   }, [open])
   if (!phone) return null
   const label = lang === 'en' ? (open ? 'Close the menu' : 'Open the menu: sound, achievements') : (open ? 'メニューを閉じる' : 'メニューを開く：音、実績')

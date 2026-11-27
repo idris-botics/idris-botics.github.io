@@ -3,6 +3,7 @@
 brag-output-*/composition/.hyperframes/
 brag-output-*/composition/node_modules/
 dist
+dist-e2e
 docs/*GUIDE*.md
 docs/audits/
 docs/blocklist.txt

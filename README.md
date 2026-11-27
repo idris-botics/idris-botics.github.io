@@ -41,7 +41,8 @@ node tests/cena.mjs              # jumpscare
 node tests/enlarge.mjs           # every simulation can be enlarged without cut-off
 node tests/net-interact.mjs      # net sim: drop, throw and pick up debris
 npm run test:e2e                 # calm, chaos, esc, browsers, mobile against npm run preview
-npm run test:chaos               # the Chaos gag tests (add the preview URL as an argument)
+npm run build:e2e && npm run preview:e2e   # the test build (http://localhost:4173): some Chaos tests need its test shortcuts
+npm run test:chaos               # the Chaos gag tests, against that test build (npm run build never ships the shortcuts)
 node tests/shots.mjs             # screenshots + console-error check (needs npm run dev)
 CHECK_STRICT=1 npm run check:publish   # private-term blocklist and draft markers
 CHECK_STRICT=1 npm run check:jokes     # fails until every caption is chosen or written

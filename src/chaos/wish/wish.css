@@ -1,0 +1,62 @@
+/* The wish voucher: a paper ticket over a dimmed page, above every other layer (the sudo reveal is 720, the header 710). */
+.wish { position: fixed; inset: 0; z-index: 730; display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); }
+.wish-dim { position: absolute; inset: 0; background: rgba(24, 20, 40, .74); animation: wish-fade 220ms ease-out both; }
+.wish-card { position: relative; box-sizing: border-box; width: min(440px, 100%); max-height: 100%; overflow: hidden auto; overscroll-behavior: contain; padding: 12px 20px 16px; background: #fff8ea; color: #26221f; border: 3px solid #26221f; border-radius: 18px; box-shadow: 6px 6px 0 #26221f; text-align: left; animation: wish-in 300ms cubic-bezier(.23, 1, .32, 1) 60ms both; }
+/* the card takes focus so keys go nowhere else; it is the whole window, so it needs no ring of its own (its buttons keep theirs) */
+.wish .wish-card:focus, .wish .wish-card:focus-visible { outline: none; }
+.wish-card p, .wish-card dl, .wish-card dd { margin: 0; }
+.wish-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: -8px; }
+.wish-kicker { font: 700 14px var(--font-mono, ui-monospace, monospace); letter-spacing: .12em; text-transform: uppercase; color: #8a3300; }
+.wish-x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; background: transparent; color: #26221f; border: 0; border-radius: 50%; cursor: pointer; }
+.wish-x:hover { background: rgba(38, 34, 31, .08); }
+.wish-witness { display: flex; align-items: center; gap: 12px; }
+.wish-card .wish-text { flex: 1; font: 700 20px/1.35 var(--font-head, sans-serif); text-wrap: pretty; }
+.wish-robot { flex: none; line-height: 0; }
+.wish-card .wish-small { margin-top: 8px; font-size: 14px; line-height: 1.45; color: #57504a; }
+.wish-card .wish-copied:empty { margin: 0; }
+.wish-stub { position: relative; margin: 14px -20px 14px; padding: 12px 20px 14px; border-top: 2px dashed #26221f; border-bottom: 2px dashed #26221f; background: #fffdf6; }
+.wish-label, .wish-dates dt { font: 600 14px var(--font-mono, ui-monospace, monospace); color: #57504a; }
+.wish-card .wish-code { margin: 2px 0 10px; font: 700 clamp(18px, 5.6vw, 23px)/1.2 var(--font-mono, ui-monospace, monospace); letter-spacing: .02em; user-select: all; overflow-wrap: anywhere; }
+.wish-dates { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.wish-dates dd { font-size: 15px; font-weight: 600; }
+/* the stamp lands a moment after the ticket has arrived */
+.wish-card .wish-stamp { position: absolute; right: 14px; top: -15px; padding: 3px 10px; font: 800 14px var(--font-mono, ui-monospace, monospace); letter-spacing: .06em; text-transform: uppercase; background: #fffdf6; border: 4px double currentColor; border-radius: 8px; rotate: -6deg; animation: wish-stamp 220ms cubic-bezier(.23, 1, .32, 1) 560ms both; }
+.wish-stamp.clean { color: #17663f; }
+.wish-stamp.helped { color: #8a3300; }
+.wish-card .wish-stamp.over { top: auto; bottom: -15px; color: #a01818; rotate: 5deg; }
+.wish .btn.wish-claim { display: flex; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 700; color: #1b1a2e; }
+.wish-copy { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; background: none; border: 0; color: #26221f; font: 600 14px var(--font-body, sans-serif); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wish-card .wish-fine { margin-top: 8px; font-size: 14px; line-height: 1.45; font-weight: 600; }
+.wish-card .wish-fine + .wish-fine { margin-top: 4px; }
+.wish-claim:active, .wish-copy:active, .wish-x:active { transform: scale(.97); }
+.wish-claim, .wish-copy, .wish-x { transition: transform 140ms ease-out; }
+
+.wish[data-leaving] { pointer-events: none; }
+.wish[data-leaving] .wish-dim { animation: wish-fade-out 180ms ease-out both; }
+.wish[data-leaving] .wish-card { animation: wish-out 180ms cubic-bezier(.23, 1, .32, 1) both; }
+
+@keyframes wish-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wish-fade-out { to { opacity: 0; } }
+@keyframes wish-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes wish-out { from { opacity: 1; } to { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes wish-stamp { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 440px) { .wish-card .wish-text { font-size: 18px; } .wish-robot svg { width: 56px; height: auto; } }
+@media (max-width: 380px) { .wish-card { padding-inline: 16px; } .wish-stub { margin-inline: -16px; padding-inline: 16px; } }
+/* a phone on its side: tighter, so the claim button is on screen without scrolling */
+@media (max-height: 480px) {
+  .wish-card { padding-top: 4px; }
+  .wish-card .wish-text { font-size: 17px; line-height: 1.3; }
+  .wish-robot svg { width: 52px; height: auto; }
+  .wish-card .wish-small { margin-top: 4px; }
+  .wish-stub { margin-block: 10px; padding-block: 8px; }
+  .wish-card .wish-code { margin: 0 0 4px; font-size: 19px; }
+}
+
+/* the site switches animations off for reduced motion; a plain fade stays, so the voucher does not blink in and out */
+@media (prefers-reduced-motion: reduce) {
+  .wish-card { animation: wish-fade 200ms ease-out both !important; }
+  .wish-dim { animation: wish-fade 200ms ease-out both !important; }
+  .wish[data-leaving] .wish-card, .wish[data-leaving] .wish-dim { animation: wish-fade-out 180ms ease-out both !important; }
+  .wish-card .wish-stamp { animation: none !important; }
+}

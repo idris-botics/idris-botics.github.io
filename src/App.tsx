@@ -85,6 +85,7 @@ function PeekReel({ alt, lang }: { alt: string; lang: 'en' | 'ja' }) {
 
 const Chaos = lazy(() => import('./chaos/Chaos'))
 const Sudo = lazy(() => import('./chaos/sudo/Sudo')) // the hidden console: the warning screens and Chaos only
+const Wish = lazy(() => import('./chaos/wish/Wish')) // the wish voucher: asked for only by the Chaos layer
 const PointField = lazy(() => import('./PointField')) // Chaos's background points
 const ProjectPage = lazy(() => import('./ProjectPage')) // a project page: the home page does not need it
 const Scenery = lazy(() => import('./Scenery')) // the long cartoon background; its own small file, so it never delays the first paint
@@ -166,7 +167,7 @@ function useActiveSection(on: boolean) {
 }
 
 export default function App() {
-  const { lang, setLang, mode, toggleMode, evicted, setEvicted } = useStore()
+  const { lang, setLang, mode, toggleMode, evicted, setEvicted, wish } = useStore()
   const t = (l: L) => l[lang]
   const [gate, setGate] = useState(false)
   // The email buttons are mailto: links. They still try to open the reader's mail app, but many computers have none set up and then
@@ -373,6 +374,8 @@ export default function App() {
 
       {mode === 'chaos' && <ChaosGuard key="chaos"><Suspense fallback={null}><Chaos /></Suspense></ChaosGuard>}
       {(gate || mode === 'chaos') && <ChaosGuard key="sudo"><Suspense fallback={null}><Sudo lang={lang} gate={gate} /></Suspense></ChaosGuard>}
+      {/* outside the Chaos layer: the last secret can be the one that throws the visitor out, and the voucher must still arrive */}
+      {wish && <ChaosGuard key="wish"><Suspense fallback={null}><Wish lang={lang} /></Suspense></ChaosGuard>}
     </>
   )
 }

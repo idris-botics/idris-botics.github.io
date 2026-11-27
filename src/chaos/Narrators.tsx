@@ -47,7 +47,7 @@ export default function Narrators({ lang, found, say, award }: Props) {
     const tick = (ms: number) => {
       t = window.setTimeout(() => {
         const { lang: lg, found: fd, say: sy, award: aw } = live.current
-        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe')
+        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe, .wish')
         if (!busy && Date.now() - lastAt.current > 15000) {
           const hour = new Date().getHours()
           const pools: { key: string; list: L[]; narrator: string }[] = []

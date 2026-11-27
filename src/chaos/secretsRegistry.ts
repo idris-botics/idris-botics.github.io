@@ -39,6 +39,8 @@ export type SecretEntry = {
   finalHintClip?: boolean
   /** Awarded by watching that clip; it never counts as the "one left" that triggers it. */
   rewardsClip?: true
+  /** Not needed for the wish voucher (chaos/wish). It still counts in the "x / N" counter and for Remix. For secrets that are pure luck. */
+  wishOptional?: true
 }
 
 export const SECRETS: SecretEntry[] = [
@@ -244,7 +246,7 @@ export const SECRETS: SecretEntry[] = [
     solved: { en: 'CV found. Hire him. I am only saying.', ja: '履歴書、発見。採用してください。言ってみただけです。' },
   },
   {
-    id: 'legend', idx: 17, ach: 'legend', meta: true, finalHintClip: false,
+    id: 'legend', idx: 17, ach: 'legend', meta: true, finalHintClip: false, wishOptional: true,
     name: { en: 'Saw a legendary line', ja: '伝説の一言を見た' },
     trigger: { kind: 'random', text: 'A very rare gold comment from the pet robot.' },
     hints: [

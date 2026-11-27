@@ -10,6 +10,7 @@ import hints from '../../content/jokes/hints.json'
 import { links } from '../../content'
 import { isKeyboardDevice } from '../device'
 import { foundIds, recordAchievement } from '../achievementsStore'
+import { giveAward } from '../awardChannel'
 import { commandSecrets, foundFor, totalFor, type SecretEntry } from '../secretsRegistry'
 import { sfx } from '../sfx'
 import Scout from '../../Scout'
@@ -38,7 +39,7 @@ const WARM = hints.wrong.warm as L[]
 
 const TYPED_BY_HAND = '.sudo-win input'
 // including the page itself while it is falling or spinning, before anything has covered it
-const OVERLAYS = '.clip, .rick, .cena, .omae, .summon, .coffee-flood, .coffee-brew, .remix-flush, .pile-note, .wait-note, .blank-site, .wipe, html.all-visible, html.rolling'
+const OVERLAYS = '.clip, .rick, .cena, .omae, .summon, .coffee-flood, .coffee-brew, .remix-flush, .pile-note, .wait-note, .blank-site, .wipe, .wish, html.all-visible, html.rolling'
 const RUN_DELAY = 1000 // the window leaves a second after a hidden word, so the effect has the page to itself
 const QUICK_MS = 520 // its one-line result types faster than the rest, so there is time to read it before the window goes
 const LEAVE_MS = 180 // the window's way out; the effect starts only when it has gone
@@ -119,7 +120,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
 
   const award = useCallback((id: string) => {
     if (live.current.gate) recordAchievement(id)
-    else emit('portfolio:award', id)
+    else giveAward(id)
   }, [])
   const used = useCallback((id?: string) => { for (const a of noteSudoUse(id)) award(a) }, [award])
 
@@ -144,7 +145,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
   }, [gone])
 
   const show = useCallback((viaTyping: boolean) => {
-    if (document.querySelector('.wipe, .remix-flush')) return
+    if (document.querySelector('.wipe, .remix-flush, .wish')) return
     if (leaveTimer.current) gone() // asked for again while it was leaving: finish that first
     fromPage.current = viaTyping
     back.current = document.activeElement as HTMLElement | null
@@ -162,6 +163,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
       if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
       if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]')) return
       if (live.current.open && !leaveTimer.current) return
+      if (document.documentElement.classList.contains('wish-open')) { buf = ''; return } // the voucher has the screen
       buf = (buf + e.key.toLowerCase()).slice(-12)
       if (!isKeyboardDevice()) return
       if (buf.endsWith('sudo')) { buf = ''; e.preventDefault(); show(true); return }

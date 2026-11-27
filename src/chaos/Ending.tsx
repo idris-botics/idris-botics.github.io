@@ -31,7 +31,7 @@ export default function Ending({ lang, found, award }: { lang: 'en' | 'ja'; foun
 
   useEffect(() => {
     if (!open) return
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.documentElement.classList.contains('wish-open')) { e.stopPropagation(); setOpen(false) } }
     window.addEventListener('keydown', k, true)
     return () => window.removeEventListener('keydown', k, true)
   }, [open])

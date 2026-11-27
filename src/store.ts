@@ -12,6 +12,9 @@ type State = {
   /** True after the pet robot threw the visitor out of Chaos mode; Calm shows a notice until dismissed. */
   evicted: boolean
   setEvicted: (v: boolean) => void
+  /** The wish voucher window (chaos/wish): 'due' waits for a clear screen, 'view' was asked for from the achievements list. */
+  wish: 'due' | 'view' | null
+  setWish: (v: 'due' | 'view' | null) => void
 }
 
 const initialLang = (): Lang => {
@@ -45,6 +48,8 @@ export const useStore = create<State>((set, get) => ({
   toggleMode: () => get().setMode(get().mode === 'calm' ? 'chaos' : 'calm'),
   evicted: false,
   setEvicted: (evicted) => set({ evicted }),
+  wish: null,
+  setWish: (wish) => set({ wish }),
 }))
 
 applyLang(useStore.getState().lang)

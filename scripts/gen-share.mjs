@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { projects, tiles } from '../src/content.ts'
 
-const dist = 'dist'
+const dist = process.argv[2] ?? 'dist'
 const base = process.env.VITE_BASE ?? '/'
 const site = (process.env.SITE_URL ?? '').replace(/\/$/, '')
 const html = readFileSync(join(dist, 'index.html'), 'utf8')

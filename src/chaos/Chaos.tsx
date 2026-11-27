@@ -41,10 +41,13 @@ import { useKeyboardDevice } from './device'
 import { resetSudoRun } from './sudo/state'
 import sudoText from '../content/jokes/sudo.json'
 import Wipe from './Wipe'
+import { onAward } from './awardChannel'
+import { issueWish, loadWish, subscribeWish, wishPending } from './wish/voucher'
+import { WISH_TEXT } from './wish/text'
 
 const on = (g: GagId) => chaosConfig.gags[g]
 /** Anything that covers the pet robot: a line meant to be seen waits until all of these have gone. */
-const COVERED = '.clip, .rick, .cena, .omae, .summon, .coffee-flood, .coffee-brew, .remix-flush, .pile-note, .wait-note, .blank-site, .wipe, .sudo-win, .sudo-reveal'
+const COVERED = '.clip, .rick, .cena, .omae, .summon, .coffee-flood, .coffee-brew, .remix-flush, .pile-note, .wait-note, .blank-site, .wipe, .sudo-win, .sudo-reveal, .wish'
 const ROOT_CAPTIONS = sudoText.rootCaptions as unknown as Record<string, { en: string; ja: string }>
 /** The scroll goals for the roll and the jumpscare were set for a page of about 9000 px; the redesigned page is much shorter, so they shrink with it (never below a quarter). */
 const pageScale = () => Math.max(0.25, Math.min(1, (document.documentElement.scrollHeight - innerHeight) / 9000))
@@ -193,9 +196,10 @@ export default function Chaos() {
     setAch(foundIds())
     setTimeout(() => sfx('chime'), 350)
   }, [])
-  // end-to-end tests (?e2e=1) can award achievements directly, so the whole ending can be checked without playing every gag
+  // Test builds only (npm run dev, npm run build:e2e): ?e2e=1 lets a test award achievements directly. The condition is a build-time constant, so
+  // the published site does not even contain this code (scripts/check-no-test-hooks.mjs fails the build if it ever does).
   useEffect(() => {
-    if (!new URLSearchParams(location.search).has('e2e')) return
+    if (!(import.meta.env.DEV || import.meta.env.MODE === 'e2e') || !new URLSearchParams(location.search).has('e2e')) return
     const w = window as unknown as { __award?: (id: string) => void }
     w.__award = award
     return () => { delete w.__award }
@@ -554,7 +558,7 @@ export default function Chaos() {
   useEffect(() => {
     const { clock, stop } = watchPage()
     clockRef.current = clock
-    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed, .sudo-win, .sudo-reveal, .wipe')
+    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed, .sudo-win, .sudo-reveal, .wipe, .wish') || !!useStore.getState().wish
     const fire = (force?: string) => {
       const ev = events.current
       const rx = remixRef.current
@@ -575,9 +579,14 @@ export default function Chaos() {
       else typeWord(kind)
     }
     const id = window.setInterval(() => { if (repeatDue({ count: remixRef.current ? Math.max(0, events.current.count - 3) : events.current.count, lastAt: events.current.lastAt, interval: events.current.interval }, clock.activeMs(), busy())) fire() }, 5000)
-    const forced = (e: Event) => fire((e as CustomEvent<string>).detail) // lets a test run a repeat without waiting minutes
-    addEventListener('portfolio:repeat-event', forced)
-    return () => { clearInterval(id); stop(); removeEventListener('portfolio:repeat-event', forced) }
+    // test builds only: lets a test run a repeat without waiting minutes (some of these award achievements, so the published site has no such door)
+    let unhook = () => {}
+    if (import.meta.env.DEV || import.meta.env.MODE === 'e2e') {
+      const forced = (e: Event) => fire((e as CustomEvent<string>).detail)
+      addEventListener('portfolio:repeat-event', forced)
+      unhook = () => removeEventListener('portfolio:repeat-event', forced)
+    }
+    return () => { clearInterval(id); stop(); unhook() }
   }, [noteEvent, startRick, startCena])
 
   // cookie banner (once per session, after a pause)
@@ -686,7 +695,7 @@ export default function Chaos() {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return } // the page falling is not reading
       travelled += Math.abs(scrollY - last)
       last = scrollY
-      if (done || travelled < goal * pageScale() || document.querySelector('.sudo-win, .sudo-reveal, .wipe')) return
+      if (done || travelled < goal * pageScale() || useStore.getState().wish || document.querySelector('.sudo-win, .sudo-reveal, .wipe')) return
       if (!run('rick', 'C', true)) return
       done = true
       noteEvent()
@@ -732,7 +741,7 @@ export default function Chaos() {
     const onScroll = () => {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return }
       travelled += Math.abs(scrollY - last); last = scrollY
-      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || document.querySelector('.rick, .omae, .clip, .sudo-win, .sudo-reveal, .wipe')) return
+      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || useStore.getState().wish || document.querySelector('.rick, .omae, .clip, .sudo-win, .sudo-reveal, .wipe')) return
       // never right after another event (the Rick roll): wait until a little active time has passed since it
       if (events.current.count > 0 && (clockRef.current?.activeMs() ?? 0) - events.current.lastAt < 75_000) return
       if (!run('cena', 'C', true)) return
@@ -796,7 +805,7 @@ export default function Chaos() {
     let buf = '', told = false
     const k = (e: KeyboardEvent) => {
       if (!e.isTrusted || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return
-      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.documentElement.classList.contains('sudo-open')) return
+      if ((e.target as HTMLElement).closest?.('input, textarea, select') || document.documentElement.matches('.sudo-open, .wish-open')) return
       buf = (buf + e.key.toLowerCase()).slice(-6)
       const w = endsWithWord(buf)
       if (!w) return
@@ -808,15 +817,25 @@ export default function Chaos() {
     addEventListener('keydown', k, true)
     return () => removeEventListener('keydown', k, true)
   }, [remix, fireWord, sayText])
+  // the wish voucher (wish/voucher.ts): issued the moment everything this device offers has been found (the legendary line is not needed).
+  // This effect must stay above the Remix one: the voucher is stored first, and Remix then waits until it has been closed.
+  const wish = useStore((s) => s.wish)
+  const setWish = useStore((s) => s.setWish)
+  const [voucher, setVoucher] = useState(() => loadWish())
+  useEffect(() => subscribeWish(() => setVoucher(loadWish())), [])
+  useEffect(() => {
+    // `ach` is the list this render knows about. A voucher left unclosed on an earlier visit is due again until it is closed.
+    if (issueWish(ach, keyboard) || (wishPending() && !useStore.getState().wish)) setWish('due')
+  }, [ach, keyboard, setWish])
   // every achievement found: remix switches on for good (the achievements panel has the switch)
   useEffect(() => {
-    if (mine.length < total || flushingRef.current) return
+    if (mine.length < total || flushingRef.current || wishPending()) return
     const first = unlockRemix()
     if (!first && !remixRef.current) return // switched off in the panel: no show
     if (first) setRemixState(true)
     setFlushReal(true); setFlushRun(bumpRemixRuns())
     setFlushing(true) // a statement, then the page is flushed, comes back up, and REMIX IS ON fills the screen (RemixFlush.tsx)
-  }, [mine, total])
+  }, [mine, total, wish])
   const [flushing, setFlushing] = useState(false)
   const flushingRef = useRef(false)
   useEffect(() => { flushingRef.current = flushing }, [flushing])
@@ -882,7 +901,6 @@ export default function Chaos() {
   const fireWordRef = useRef(fireWord)
   useEffect(() => { fireWordRef.current = fireWord }, [fireWord])
   useEffect(() => {
-    const given = (e: Event) => award((e as CustomEvent<string>).detail)
     const spoken = (e: Event) => {
       const d = (e as CustomEvent<{ text: string; ms: number; later?: boolean }>).detail
       if (d.later) sayWhenClear(d.text, 900, d.ms)
@@ -890,9 +908,10 @@ export default function Chaos() {
     }
     const ran = (e: Event) => runRoot((e as CustomEvent<{ id: string }>).detail.id)
     const wiping = () => { if (!quietRef.current && !flushingRef.current) { setToast(null); setWipe(true) } }
-    const list = [['portfolio:award', given], ['portfolio:say', spoken], ['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as const
+    const list = [['portfolio:say', spoken], ['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as const
     for (const [n, f] of list) addEventListener(n, f)
-    return () => { for (const [n, f] of list) removeEventListener(n, f) }
+    const unaward = onAward(award) // not a window event: a page-wide event would let anyone award anything from the browser's console
+    return () => { unaward(); for (const [n, f] of list) removeEventListener(n, f) }
   }, [award, sayText, sayWhenClear, runRoot])
   // the pretend wipe uses the Moon's physics; the same cleanup (Restore order, Escape, leaving Chaos) covers it
   const startFall = useCallback(() => { collapse.current = gravityCollapse(1, { keepHeader: true, inView: true }) }, [])
@@ -1109,7 +1128,7 @@ export default function Chaos() {
     let t = 0
     const seen = () => { try { return sessionStorage.getItem('bugs') === '1' } catch { return false } }
     const calm = () => !document.hidden && !quietRef.current && !feastRef.current && !stuffedRef.current && !flushingRef.current
-      && !document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .bugs, .sudo-win, .sudo-reveal, .wipe')
+      && !document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .bugs, .sudo-win, .sudo-reveal, .wipe, .wish') && !useStore.getState().wish
     const attempt = () => {
       if (seen()) return
       const started = calm() && run('bugs', 'A', false, 60000)
@@ -1141,7 +1160,7 @@ export default function Chaos() {
     let t = 0, back = 0
     const next = () => {
       t = window.setTimeout(() => {
-        if (!document.hidden && !feastRef.current && !stuffedRef.current && !flushingRef.current && !document.querySelector('.rick, .cena, .clip, .summon, .remix-flush')) {
+        if (!document.hidden && !feastRef.current && !stuffedRef.current && !flushingRef.current && !document.querySelector('.rick, .cena, .clip, .summon, .remix-flush, .wish')) {
           const picks: { p: Pose; ms: number }[] = [{ p: 'yawn', ms: 2300 }, { p: 'whistle', ms: 3000 }, { p: 'look', ms: 2400 }, { p: 'wave', ms: 2200 }, { p: 'happy', ms: 1300 }, { p: 'look', ms: 2400 }]
           const pick = picks[Math.floor(Math.random() * picks.length)]
           setIdlePose(pick.p); clearTimeout(back); back = window.setTimeout(() => setIdlePose('idle'), pick.ms)
@@ -1381,17 +1400,20 @@ export default function Chaos() {
       {flushing && <RemixFlush lang={lang} total={total} run={flushRun} onDone={endFlush} />}
       <CommandBox lang={lang} run={(w) => fireWord(remixRef.current && w in remixMap.current ? remixMap.current[w as RemixWord] : w)} />
       <Conjure lang={lang} say={sayText} award={award} />
-      {mine.length > 0 && (
+      {(mine.length > 0 || voucher) && (
         <div className="ach">
           <button className="btn" aria-expanded={achOpen} onClick={() => setAchOpen((o) => !o)}>
             <span className="ach-word">{lang === 'en' ? 'Achievements' : '実績'}</span> {mine.length}/{total}{remix && <span className="remix-tag"> REMIX</span>}
           </button>
+          {achOpen && voucher && (
+            <button className="btn wish-reopen" onClick={() => { setAchOpen(false); setWish('view') }}>{WISH_TEXT.reopen[lang]}</button>
+          )}
           {achOpen && remixUnlocked() && (
             <button className="btn remix-btn" aria-pressed={remix} onClick={() => { const n = !remix; setRemix(n); setRemixState(n); if (n) remixMap.current = makeRemixMap() }}>
               {lang === 'en' ? `Remix: ${remix ? 'on' : 'off'}` : `リミックス：${remix ? 'オン' : 'オフ'}`}
             </button>
           )}
-          {achOpen && <ul>{mine.map((a) => <li key={a}>{a === 'idris' && <img className="ach-thumb" src={`${import.meta.env.BASE_URL}media/img/idris-whimsy-480.jpg`} alt="" width={28} height={28} />}{ACH[a][lang]}{isHelped(a) && <b className="ach-help"> · {lang === 'en' ? 'SOLVED WITH HELP' : 'ヒントで解決'}</b>}</li>)}</ul>}
+          {achOpen && mine.length > 0 && <ul>{mine.map((a) => <li key={a}>{a === 'idris' && <img className="ach-thumb" src={`${import.meta.env.BASE_URL}media/img/idris-whimsy-480.jpg`} alt="" width={28} height={28} />}{ACH[a][lang]}{isHelped(a) && <b className="ach-help"> · {lang === 'en' ? 'SOLVED WITH HELP' : 'ヒントで解決'}</b>}</li>)}{!voucher && <li className="wish-tease">{WISH_TEXT.tease[lang]}</li>}</ul>}
         </div>
       )}
       <div ref={dock} className={`${anger > 6 ? 'scout-dock mad' : 'scout-dock'}${caf === 'wired' ? ' wired' : caf === 'crashed' ? ' crashed' : ''}${bow ? ' bow' : ''}${feast && bites < 10 ? ' eating' : ''}${stuffed ? ' stuffed' : ''}${pose !== 'idle' ? ' pose-' + pose : ''}`} aria-hidden="true" onClick={poke} style={{ ['--anger' as string]: anger / MAD.length, ['--full' as string]: stuffed ? 5 : feast ? Math.min(bites, 10) / 2 : 0 }}>

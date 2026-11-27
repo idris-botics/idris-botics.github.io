@@ -66,7 +66,7 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
     let t = 0, hide = 0
     const next = (ms: number) => {
       t = window.setTimeout(() => {
-        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe')
+        const busy = document.hidden || document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .sudo-win, .sudo-reveal, .wipe, .wish')
         if (!busy) {
           const tn = TAUNTS[draw('ambient', TAUNTS.length)]
           setBubble(tn[lang])

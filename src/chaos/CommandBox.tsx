@@ -7,13 +7,13 @@ import { useState } from 'react'
 const CHIPS = ['cat', 'idris', 'coffee', 'cookie', 'roll'] as const
 export default function CommandBox({ lang, run }: { lang: 'en' | 'ja'; run: (word: string) => void }) {
   const [text, setText] = useState('')
-  const go = (w: string) => { const word = w.trim().toLowerCase(); if (word) run(word) }
+  const go = (w: string) => { const word = w.trim().toLowerCase(); if (!word) return; run(word); dispatchEvent(new Event('portfolio:corner-close')) }
   return (
     <form className="cmdbox" onSubmit={(e) => { e.preventDefault(); go(text); setText('') }} aria-label={lang === 'en' ? 'Command box' : 'コマンドボックス'}>
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={lang === 'en' ? 'Type a word' : '言葉を入力'} aria-label={lang === 'en' ? 'Type a word' : '言葉を入力'} autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go" />
       <button className="btn" type="submit">{lang === 'en' ? 'Go' : '実行'}</button>
       <div className="cmd-chips">
-        {CHIPS.map((c) => <button key={c} type="button" className="btn chip" onClick={() => run(c)}>{c}</button>)}
+        {CHIPS.map((c) => <button key={c} type="button" className="btn chip" onClick={() => go(c)}>{c}</button>)}
       </div>
     </form>
   )
