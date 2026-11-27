@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 const dist = process.argv[2] ?? 'dist'
-const HOOKS = ['__award', 'portfolio:award', 'portfolio:repeat-event']
+const HOOKS = ['__award', 'portfolio:award', 'portfolio:repeat-event', 'portfolio:test-pace']
 const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p] })
 let bad = 0, scanned = 0
 for (const f of walk(dist)) {

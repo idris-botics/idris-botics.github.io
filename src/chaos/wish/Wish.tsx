@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Copy, Mail, X } from 'lucide-react'
+import { Copy, Download, Mail, X } from 'lucide-react'
 import Scout from '../../Scout'
 import { links } from '../../content'
 import { useStore } from '../../store'
 import { sfx } from '../sfx'
 import { claimBody, claimLink, claimSubject, expired, isSample, loadWish, markWishSeen, readableDay, sampleVoucher } from './voucher'
 import { WISH_TEXT as T, type Lang } from './text'
+import { certificateName, certificatePng, saveFile } from './certificate'
 import './wish.css'
 
 /** Whatever else owns the screen. A voucher that is due waits until all of it has gone, so the last secret's own effect is never cut short. */
@@ -96,6 +97,9 @@ export default function Wish({ lang }: { lang: Lang }) {
   const over = expired(voucher)
   const email = links.email
   const fill = (s: string) => s.replace('{email}', email)
+  const download = () => {
+    certificatePng(voucher, email, lang).then((png) => { saveFile(png, certificateName(voucher)); setNote(T.saved[lang]) }, () => setNote(T.saveFailed[lang]))
+  }
   const copy = () => {
     const text = `To: ${email}\nSubject: ${claimSubject(voucher, lang)}\n\n${claimBody(voucher, lang)}`
     const failed = () => setNote(fill(T.copyFailed[lang]))
@@ -108,39 +112,40 @@ export default function Wish({ lang }: { lang: Lang }) {
     <div className="wish" data-leaving={phase === 'leaving' || undefined} onClick={(e) => e.stopPropagation()}>
       <div className="wish-dim" aria-hidden="true" />
       <div ref={card} className="wish-card" role="dialog" aria-modal="true" aria-labelledby="wish-kicker" aria-describedby="wish-text" tabIndex={-1}>
-        <div className="wish-top">
-          <p className="wish-kicker" id="wish-kicker">{T.kicker[lang]}</p>
-          <button type="button" className="wish-x" onClick={close} aria-label={T.close[lang]}><X size={20} aria-hidden="true" /></button>
+        <button type="button" className="wish-x" onClick={close} aria-label={T.close[lang]}><X size={20} aria-hidden="true" /></button>
+        {/* the certificate, on screen; "Download certificate" draws the same thing as a picture (certificate.ts) */}
+        <div className="wish-scroll">
+          <div className="wish-cert">
+            <p className="wish-from">{T.from[lang]}</p>
+            <p className="wish-kicker" id="wish-kicker">{T.kicker[lang]}</p>
+            <p className="wish-text" id="wish-text">{T.text[lang]}</p>
+            <div className="wish-stub">
+              <p className="wish-label">{T.code[lang]}</p>
+              <p className="wish-code">{voucher.code}</p>
+              <dl className="wish-dates">
+                <div><dt>{T.issued[lang]}</dt><dd>{readableDay(voucher.issued, lang)}</dd></div>
+                <div><dt>{T.expires[lang]}</dt><dd>{readableDay(voucher.expires, lang)}</dd></div>
+              </dl>
+              {over && <p className="wish-stamp over">{T.expired[lang]}</p>}
+              {sample && <p className="wish-stamp over">{T.sample[lang]}</p>}
+            </div>
+            <div className="wish-seal">
+              <p className={`wish-stamp ${voucher.clean ? 'clean' : 'helped'}`}>{(voucher.clean ? T.clean : T.helped)[lang]}</p>
+              <div className="wish-witness">
+                <span className="wish-robot" aria-hidden="true"><Scout size={52} pose="salute" /></span>
+                <p>{T.witness[lang]}</p>
+              </div>
+            </div>
+            <p className="wish-to">{over ? T.expiredNote[lang] : fill(T.claimLine[lang])}</p>
+            <p className="wish-fine">{T.fine[lang]} {T.limits[lang]}</p>
+          </div>
         </div>
-        <div className="wish-witness">
-          <p className="wish-text" id="wish-text">{T.text[lang]}</p>
-          <span className="wish-robot" aria-hidden="true"><Scout size={72} pose="salute" /></span>
+        <div className="wish-actions">
+          {!over && <a className="btn primary wish-claim" href={claimLink(voucher, email, lang)}><Mail size={16} aria-hidden="true" /> {T.claim[lang]}</a>}
+          <button type="button" className="btn wish-save" onClick={download}><Download size={16} aria-hidden="true" /> {T.download[lang]}</button>
         </div>
-        {!voucher.legend && <p className="wish-small">{T.legend[lang]}</p>}
-        <div className="wish-stub">
-          <p className="wish-label">{T.code[lang]}</p>
-          <p className="wish-code">{voucher.code}</p>
-          <dl className="wish-dates">
-            <div><dt>{T.issued[lang]}</dt><dd>{readableDay(voucher.issued, lang)}</dd></div>
-            <div><dt>{T.expires[lang]}</dt><dd>{readableDay(voucher.expires, lang)}</dd></div>
-          </dl>
-          <p className={`wish-stamp ${voucher.clean ? 'clean' : 'helped'}`}>{(voucher.clean ? T.clean : T.helped)[lang]}</p>
-          {over && <p className="wish-stamp over">{T.expired[lang]}</p>}
-          {sample && <p className="wish-stamp over">{T.sample[lang]}</p>}
-        </div>
-        {over
-          ? <p className="wish-small">{T.expiredNote[lang]}</p>
-          : (
-            <>
-              <a className="btn primary wish-claim" href={claimLink(voucher, email, lang)}><Mail size={16} aria-hidden="true" /> {T.claim[lang]}</a>
-              <p className="wish-small">{fill(T.claimNote[lang])}</p>
-              <button type="button" className="wish-copy" onClick={copy}><Copy size={14} aria-hidden="true" /> {T.copy[lang]}</button>
-              <p className="wish-small wish-copied" role="status">{note}</p>
-            </>
-          )}
-        <p className="wish-fine">{T.fine[lang]}</p>
-        <p className="wish-fine">{T.limits[lang]}</p>
-        {!over && <p className="wish-small">{T.keep[lang]}</p>}
+        {!over && <button type="button" className="wish-copy" onClick={copy}><Copy size={14} aria-hidden="true" /> {T.copy[lang]}</button>}
+        <p className="wish-small wish-copied" role="status">{note}</p>
       </div>
     </div>
   )

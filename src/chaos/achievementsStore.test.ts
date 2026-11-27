@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { COOKIE_NAME, PROGRESS_KEY, SCHEMA, foundEntry, foundIds, mergeFound, migrate, recordAchievement, reloadProgress, resetProgress, subscribeProgress } from './achievementsStore'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { COOKIE_NAME, PROGRESS_KEY, SCHEMA, foundEntry, foundIds, mergeFound, migrate, recordAchievement, reloadProgress, resetProgress, subscribeProgress, forgetPace, hydrateProgress, onAchievementEarned, progressWritesDone, savedPace, storePace } from './achievementsStore'
 import { ACH_TOTAL, SECRETS } from './secretsRegistry'
 
 const mem = () => {
@@ -148,5 +148,96 @@ describe('progress store', () => {
     expect(foundIds()).toEqual(['moon'])
     expect(mergeFound(['roll'])).toBe(1)
     expect(() => resetProgress()).not.toThrow()
+  })
+})
+
+// a tiny IndexedDB: enough of open, get and put for the store
+const fakeIdb = () => {
+  const data = new Map<string, unknown>()
+  const soon = (f: () => void) => { setTimeout(f, 0) }
+  const db = {
+    createObjectStore: () => {}, close: () => {},
+    transaction: () => {
+      const tx: { oncomplete?: () => void; objectStore: () => unknown } = {
+        objectStore: () => ({
+          get: (k: string) => { const r: { result?: unknown; onsuccess?: () => void } = {}; soon(() => { r.result = data.get(k); r.onsuccess?.() }); return r },
+          put: (v: unknown, k: string) => { data.set(k, structuredClone(v)); soon(() => tx.oncomplete?.()) },
+        }),
+      }
+      return tx
+    },
+  }
+  return { data, indexedDB: { open: () => { const r: { result: typeof db; onsuccess?: () => void } = { result: db }; soon(() => r.onsuccess?.()); return r } } }
+}
+
+describe('the usage ledger travels with the progress record', () => {
+  const pace = (b: number, at = Date.parse('2026-11-20T10:00:00Z')) => ({ b, at, d: '2026-11-20', s: ['project:pid'], w: 1 })
+  const idb = () => { const f = fakeIdb(); (globalThis as unknown as { indexedDB: unknown }).indexedDB = f.indexedDB; return f }
+  afterEach(() => { delete (globalThis as unknown as { indexedDB?: unknown }).indexedDB })
+
+  it('is added to an existing record without resetting anything', () => {
+    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: 1, updated: 7, found: { moon: { found: true, at: 1, help: 2 } } }))
+    reloadProgress()
+    expect(savedPace()).toBeUndefined()
+    storePace(pace(70))
+    reloadProgress()
+    expect(foundIds()).toEqual(['moon'])
+    expect(foundEntry('moon')).toMatchObject({ at: 1, help: 2 })
+    expect(savedPace()).toEqual(pace(70))
+    expect(JSON.parse(g.localStorage.getItem(PROGRESS_KEY)!).updated, 'saving a balance does not make this copy look newer').toBe(7)
+    expect(g.localStorage.getItem(PROGRESS_KEY)).not.toContain('token')
+  })
+
+  it('is in all three places, and comes back from any one of them', async () => {
+    const f = idb()
+    recordAchievement('moon')
+    storePace(pace(42.5))
+    await progressWritesDone()
+    expect(JSON.parse(g.localStorage.getItem(PROGRESS_KEY)!).pace.b).toBe(42.5)
+    expect((f.data.get('progress') as { pace: { b: number } }).pace.b).toBe(42.5)
+    expect(g.document.cookie).toContain('moon')
+    // only the cookie left: the balance and the ids
+    g.localStorage = mem()
+    ;(globalThis as unknown as { indexedDB?: unknown }).indexedDB = undefined
+    reloadProgress()
+    expect(savedPace()).toMatchObject({ b: 42.5, at: pace(0).at })
+    expect(foundIds()).toEqual(['moon'])
+    // localStorage cleared, IndexedDB kept: the whole ledger, which wins over the cookie's bare balance
+    ;(globalThis as unknown as { indexedDB: unknown }).indexedDB = f.indexedDB
+    g.localStorage = mem()
+    reloadProgress()
+    await hydrateProgress()
+    expect(savedPace()).toEqual(pace(42.5))
+    expect(foundIds()).toEqual(['moon'])
+  })
+
+  it('takes whichever copy was brought up to date last, and keeps it over a copy without one', async () => {
+    const f = idb()
+    recordAchievement('moon')
+    storePace(pace(60))
+    await progressWritesDone()
+    const stored = f.data.get('progress') as { pace: unknown }
+    stored.pace = pace(9, pace(0).at + 60_000)
+    await hydrateProgress()
+    expect(savedPace()!.b).toBe(9)
+    delete (stored as { pace?: unknown }).pace
+    await hydrateProgress()
+    expect(savedPace()!.b).toBe(9)
+  })
+
+  it('survives the end of a run, and the owner can drop it', () => {
+    storePace(pace(12))
+    resetProgress()
+    expect(savedPace()!.b).toBe(12)
+    forgetPace(); resetProgress(); reloadProgress()
+    expect(savedPace()).toBeUndefined()
+  })
+
+  it('tells who asked when an achievement is earned here, not when a save code brings it', () => {
+    const got: string[] = []
+    const off = onAchievementEarned((id) => got.push(id))
+    recordAchievement('moon'); mergeFound(['roll'])
+    off()
+    expect(got).toEqual(['moon'])
   })
 })

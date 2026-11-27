@@ -192,7 +192,7 @@ else await section('owner', async () => {
   check(await seen(p, '.sudo-win', 6000), 'test mode: typing sudo opens the console')
   await p.locator('#sudo-input').fill('coffee'); await p.keyboard.press('Enter')
   check(await seen(p, '.coffee-flood.root', 12000), 'test mode: the console runs the strong version')
-  check(/\/28\b/.test(await counter(p)), `test mode: out of 28 (${await counter(p)})`)
+  check(/\/29\b/.test(await counter(p)), `test mode: out of 29 (${await counter(p)})`)
   await gone(p, '.coffee-flood', 25000); await wait(p, 1000); await focusPage(p)
   await type(p, 'votest')
   check(await seen(p, '.wish-card', 8000) && /TEST00/.test(await p.locator('.wish-code').innerText()), 'test mode: votest shows the sample voucher')

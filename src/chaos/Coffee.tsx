@@ -3,6 +3,7 @@ import { caption } from './captions'
 import { sfx } from './sfx'
 import { hitStop } from './juice'
 import { coffeeRuns, extendCaffeine, rootCaffeine } from './caffeine'
+import { useGag } from './gags'
 
 type Props = {
   lang: 'en' | 'ja'
@@ -37,6 +38,8 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
   const [can, setCan] = useState(false)
   const [mug, setMug] = useState(false)
   const times = useRef(0)
+  const stains = useRef({ now: 0, before: 0 }) // the rings left on the page: a flood that is stopped takes its own away again
+  useEffect(() => { stains.current.now = rings }, [rings])
   const timers = useRef<number[]>([])
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)) }
   const cap = useCallback((id: string, ms = 4500) => { const t = caption(id, lang); if (t) say(t, ms) }, [lang, say])
@@ -46,6 +49,7 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
   const finish = useCallback(() => { timers.current.forEach(clearTimeout); timers.current = []; setPhase('idle'); setPct(0); end() }, [end])
 
   const brew = useCallback((asRoot = false) => {
+    stains.current.before = stains.current.now
     setRooted(asRoot)
     setPhase('brew'); setPct(0); setLabel(caption('coffee-b1', langRef.current) ?? '')
     const steps: [number, number, string][] = [[0, 12, 'coffee-b1'], [500, 47, 'coffee-b2'], [1100, 99, 'coffee-b3']]
@@ -59,6 +63,14 @@ export default function Coffee({ lang, say, award, start, end, fire }: Props & {
     later(() => setCan(false), 7000)
     later(() => document.documentElement.classList.remove('coffee-steam'), 14000)
   }, [end])
+
+  // stopped part way (gags.ts): the flood, the can, the shaking mug and the stains it made all go, and nothing it had planned happens
+  useGag('flood', phase !== 'idle', () => {
+    timers.current.forEach(clearTimeout); timers.current = []
+    document.documentElement.classList.remove('coffee-steam', 'vibrate')
+    setPhase('idle'); setPct(0); setCan(false); setMug(false); setRooted(false); setRings(stains.current.before)
+    end()
+  })
 
   // each time "coffee" is typed or run from the command box, `fire.n` goes up
   useEffect(() => {

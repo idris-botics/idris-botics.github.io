@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import text from '../../content/jokes/sudo.json'
+import usage from '../../content/jokes/usage.json'
 import { SECRETS, commandSecrets, foundFor, lastLeft, nextToHint, secretsFor, totalFor, type SecretEntry } from '../secretsRegistry'
 import { EM_DASH } from '../../test/fs'
 import {
-  BUILTINS, EGG_KEYS, MAX_LINES, TYPE_CAP_MS, closeTo, complete, createBags, createHistory, distance, joinPageSudo, keepLast, manPage,
-  resolve, stripSudo, typeDuration, typesInstantly, type Context,
+  EGG_KEYS, MAX_LINES, TYPE_CAP_MS, closeTo, complete, createBags, createHistory, distance, joinPageSudo, keepLast, manPage,
+  readKill, resolve, stripSudo, typeDuration, typesInstantly, type Context,
 } from './logic'
 
 const secrets = commandSecrets()
@@ -37,7 +38,8 @@ describe('spellings', () => {
     for (const line of ['!!', 'sudo !!']) expect(at(line).k, line).toBe('repeat')
     for (const line of ['make me a sandwich', 'make a sandwich', 'sudo make me a sandwich', 'sudo_make_me_a_sandwich', 'Make Me A Sandwich']) expect(at(line).k, line).toBe('sandwich')
     for (const line of ['rm -rf /', 'sudo rm -rf /', 'sudo rm -rf *', 'rm -rf *', 'SUDO RM -RF /']) expect(at(line).k, line).toBe('wipe')
-    for (const line of ['rm', 'rm -rf', 'rm -rf /home', 'sudo rm file']) expect(at(line).k, line).toBe('unknown')
+    // any other rm is only a reply: nothing but those exact lines starts the show
+    for (const line of ['rm', 'rm -rf', 'rm -rf /home', 'sudo rm file']) expect(at(line), line).toEqual({ k: 'egg', egg: 'rm' })
   })
   it('answers the built-ins, and "sudo" on its own gives help', () => {
     for (const name of ['help', 'whoami', 'ls', 'history', 'clear', 'exit']) expect(at(`sudo ${name}`)).toEqual({ k: 'builtin', name })
@@ -55,7 +57,7 @@ describe('spellings', () => {
       if (line === 'make') continue
       const a = at(line)
       expect(a.k, line).toBe('egg')
-      if (a.k === 'egg') expect(text.eggs, a.egg).toHaveProperty(a.egg)
+      if (a.k === 'egg') expect({ ...text.eggs, ...usage.fake }, a.egg).toHaveProperty(a.egg)
     }
     expect(at('make').k).toBe('egg')
     expect(at('sudo su')).toEqual({ k: 'egg', egg: 'su' })
@@ -70,10 +72,52 @@ describe('spellings', () => {
   })
 })
 
+describe('the quiet built-ins', () => {
+  it('still work for whoever knows them', () => {
+    for (const line of ['ls -la', 'ls -l -a']) expect(at(line), line).toEqual({ k: 'builtin', name: 'ls' })
+    for (const line of ['cd /', 'pwd', 'echo hi', 'date', 'uname -a', 'which sudo', 'man ls']) expect(at(line).k, line).toBe('egg')
+    expect(at('cat notes.txt')).toEqual({ k: 'file', name: 'notes.txt' })
+    expect(at('cat'), 'on its own it is still the hidden word').toMatchObject({ k: 'secret' })
+  })
+  it('answers a dozen and more real-looking Linux commands, each in its own words', () => {
+    const fake = Object.keys(usage.fake)
+    expect(fake.length).toBeGreaterThanOrEqual(12)
+    for (const c of fake) expect(at(`${c} something`), c).toEqual({ k: 'egg', egg: c })
+    expect(new Set(Object.values(usage.fake).map((l) => l.en)).size).toBe(fake.length)
+  })
+  it('are named nowhere the visitor is told things: the welcome, help, the manual, the eggs and the file list', () => {
+    const told = [...text.welcome, ...usage.help, ...Object.values(text.eggs), ...Object.values(usage.fake), ...text.bugs, text.man.nameLine, text.man.title, text.teach]
+    for (const l of told) expect(l.en, l.en).not.toMatch(/\b(whoami|ls|history|pwd|uname|man sudo)\b|\b(type|try) (help|exit|clear)\b/i)
+    for (const l of usage.help) expect(l.en).not.toMatch(/\b(help|exit|clear)\b/i)
+    const manual = manPage({ lang: 'en', secrets, bug: text.bugs[0].en, found: () => true, unlocked: () => true, text: { title: text.man.title, nameLine: text.man.nameLine, youNo: text.man.youNo, youYes: text.man.youYes, estopLocked: text.man.estopLocked, describe: (e) => e.name.en } }).join('\n')
+    expect(manual).not.toMatch(/\b(whoami|ls|history|help|exit|clear)\b/)
+    expect(usage.help[0].en).toBe('The robot says: you already know how to do this.')
+    expect(usage.help.length).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('the kill commands', () => {
+  const t = (line: string) => { const a = at(line); expect(a.k, line).toBe('kill'); return a.k === 'kill' ? a.targets : null }
+  it('stop an effect by its name or a close one, with or without flags', () => {
+    for (const line of ['kill rick', 'kill -9 rick', 'sudo kill rick', 'KILL Rick', 'killall rick', 'kill rick.mp4', 'kill rickroll']) expect(t(line), line).toEqual(['rick'])
+    for (const [line, g] of [['kill cena', 'cena'], ['kill jumpscare', 'cena'], ['killall cena', 'cena'], ['kill cat', 'cat'], ['kill julien', 'julien'], ['kill king julien', 'julien'], ['kill flood', 'flood'], ['kill coffee', 'flood'], ['kill omae', 'omae'], ['kill cookie', 'cookie'], ['pkill rick', 'rick']] as const) expect(t(line), line).toEqual([g])
+    expect(t('killall video')).toEqual(['rick', 'cena', 'omae', 'cat', 'julien'])
+    for (const line of ['pkill popup', 'pkill -f popup', 'pkill popups', 'pkill pop-up', 'pkill -f Pop_Ups', 'pkill pop up', 'PKILL -F POPUP']) expect(t(line), line).toBe('popups')
+  })
+  it('have no plain-English shortcut', () => {
+    for (const line of ['sudo close', 'close', 'stop', 'sudo stop', 'close popups']) expect(at(line).k, line).toBe('unknown')
+    for (const line of ['sudo kill popups', 'kill popup', 'killall popups', 'kill all', 'kill everything', 'kill video', 'pkill video']) expect(t(line), line).toBeNull()
+  })
+  it('do nothing when no name is given', () => {
+    for (const line of ['kill', 'killall', 'pkill', 'kill -9', 'pkill -f']) expect(at(line), line).toMatchObject({ k: 'kill', word: '', targets: null })
+    expect(readKill('killer')).toBeNull()
+    expect(readKill('skill rick')).toBeNull()
+  })
+})
+
 describe('Tab completion', () => {
-  it('completes built-ins and found words only', () => {
-    expect(complete('wh', []).value).toBe('whoami')
-    expect(complete('sudo wh', []).value).toBe('sudo whoami')
+  it('completes found words only, never one of its own commands', () => {
+    for (const typed of ['wh', 'hel', 'l', 'ex', 'man', 'kil']) expect(complete(typed, []).options, typed).toEqual([])
     expect(complete('cof', []).value).toBe('cof') // not found yet: nothing
     expect(complete('cof', ['coffee']).value).toBe('coffee')
     expect(complete('sudo_cof', ['coffee']).value).toBe('sudo_coffee')
@@ -83,14 +127,14 @@ describe('Tab completion', () => {
     for (const found of [[], ['coffee'], ['roll', 'estop']]) {
       for (const a of letters) for (const b of ['', ...letters]) {
         const r = complete(a + b, found)
-        for (const o of r.options) expect([...BUILTINS, ...found], `${a}${b}: ${o}`).toContain(o)
+        for (const o of r.options) expect(found, `${a}${b}: ${o}`).toContain(o)
         for (const c of COMMANDS.filter((x) => !found.includes(x))) expect(r.value, a + b).not.toBe(c)
       }
     }
   })
   it('lists several matches and fills what they share', () => {
     const r = complete('c', ['coffee', 'cat', 'cookie'])
-    expect(r.options).toEqual(['cat', 'clear', 'coffee', 'cookie'])
+    expect(r.options).toEqual(['cat', 'coffee', 'cookie'])
     expect(r.value).toBe('c')
     expect(complete('co', ['coffee', 'cookie']).value).toBe('co')
   })
@@ -193,8 +237,8 @@ describe('registry fields', () => {
   it('touch-only devices keep their 23: none of the keyboard achievements are counted, listed or hinted', () => {
     const phone = secretsFor(false)
     expect(totalFor(false)).toBe(23)
-    expect(totalFor(true)).toBe(28)
-    expect(SECRETS.filter((s) => s.keyboardOnly).map((s) => s.ach)).toEqual(['survived-crawl', 'root', 'sudomaster', 'snack', 'rootkit'])
+    expect(totalFor(true)).toBe(29)
+    expect(SECRETS.filter((s) => s.keyboardOnly).map((s) => s.ach)).toEqual(['survived-crawl', 'root', 'sudomaster', 'snack', 'rootkit', 'killer'])
     for (const s of phone) for (const h of [...s.hints, s.solved, s.name]) expect(h.en.toLowerCase(), s.id).not.toContain('sudo')
     const all23 = phone.map((s) => s.ach)
     expect(nextToHint(all23, phone)).toBeUndefined()
@@ -225,10 +269,10 @@ describe('the words of the console', () => {
       expect(T[k].length, k).toBeGreaterThanOrEqual(n)
       expect(new Set(T[k].map((l) => l.en)).size, k).toBe(T[k].length)
     }
-    for (const l of flat(text)) { expect(l.en.trim().length).toBeGreaterThan(0); expect(l.ja.trim().length, l.en).toBeGreaterThan(0); expect(l.en + l.ja).not.toContain(EM_DASH) }
+    for (const l of flat([text, usage])) { expect(l.en.trim().length).toBeGreaterThan(0); expect(l.ja.trim().length, l.en).toBeGreaterThan(0); expect(l.en + l.ja).not.toContain(EM_DASH) }
   })
   it('uses the exact lines asked for', () => {
-    expect(text.welcome[0].en).toBe('Permissions console. Type help if you are brave.')
+    expect(text.welcome[0].en).toBe('Permissions console. Proceed if you are brave.')
     expect(text.refusals[0].en).toBe('victim is not in the sudoers file. This incident will be reported.')
     expect(text.asides[0].en).toBe('(It will not be. Probably.)')
     expect(text.exit[0].en).toBe('Logging out. The robot will miss you.')
@@ -238,7 +282,8 @@ describe('the words of the console', () => {
     expect(text.wipe.panic.en).toBe('Panic. I will start putting it back.')
   })
   it('nothing shown before a word is found gives that word away', () => {
-    const pools = [text.welcome, text.help, text.errors, text.warm, text.refusals, text.asides, text.bugs, text.exit, text.repeat, text.tease, Object.values(text.eggs), Object.entries(text.msg).filter(([k]) => k !== 'moonLocked' && k !== 'stuffed').map(([, v]) => v), [text.man.estopLocked, text.man.nameLine]]
+    const quiet = [usage.help, usage.warn.gentle, usage.warn.firm, usage.warn.limit, usage.refusals, usage.more, usage.notEnough, usage.abort, [usage.closed, usage.interrupted, usage.sigh, usage.sighRobot, usage.kill.nothing, usage.kill.usage, usage.kill.noProcess], Object.values(usage.fake), usage.files.map((f) => f.text)]
+    const pools = [...quiet, text.welcome, text.errors, text.warm, text.refusals, text.asides, text.bugs, text.exit, text.repeat, text.tease, Object.values(text.eggs), Object.entries(text.msg).filter(([k]) => k !== 'moonLocked' && k !== 'stuffed').map(([, v]) => v), [text.man.estopLocked, text.man.nameLine]]
     // "coffee", "cat" and the rest: as words of their own (idris.portfolio and Idris's own name are the site, not the secret)
     for (const l of pools.flatMap((p) => p as L[])) {
       for (const w of COMMANDS.filter((c) => c !== 'idris' && c !== 'estop')) expect(l.en.toLowerCase(), `${w}: ${l.en}`).not.toMatch(new RegExp(`\\b${w}s?\\b`))

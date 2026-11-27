@@ -1,14 +1,14 @@
 // The sudo console's rules, with no DOM and no React, so they can be unit tested: how a typed line is read, what Tab completes,
 // the command history, the "so close" check, and the man page. Everything about secrets comes from the registry entries passed in.
 import type { SecretEntry } from '../secretsRegistry'
+import type { GagName } from '../gags'
 
 export const PROMPT = 'victim@idris.portfolio:~$'
 export const MAX_LINES = 50
 export const TYPE_MS = 25
 export const TYPE_CAP_MS = 1000
 
-/** Commands the console itself answers. Tab completes these and the secrets already found, nothing else. */
-export const BUILTINS = ['help', 'whoami', 'ls', 'history', 'clear', 'exit', 'man sudo'] as const
+/** The console's own commands are not advertised anywhere: no list of them, and Tab does not complete them. */
 export type Builtin = 'help' | 'whoami' | 'ls' | 'history' | 'clear' | 'exit' | 'man'
 
 export type Action =
@@ -20,6 +20,8 @@ export type Action =
   | { k: 'sandwich' }
   | { k: 'wipe' }
   | { k: 'egg'; egg: string }
+  | { k: 'file'; name: string }
+  | { k: 'kill'; cmd: KillCmd; word: string; targets: Targets }
   | { k: 'unknown'; word: string; warm: boolean }
 
 /** Lowercase, single spaces. */
@@ -41,7 +43,45 @@ export function stripSudo(raw: string): { hadSudo: boolean; rest: string } {
  */
 export const joinPageSudo = (input: string): string => (/^[ _-]/.test(input) ? `sudo ${input.replace(/^[ _-]/, '').trimStart()}` : input)
 
+// --- stopping effects ------------------------------------------------------------------------------------------------------------------------
+// Unlisted, and only by name: there is no plain-English shortcut ("sudo close", "sudo kill popups").
+export type KillCmd = 'kill' | 'killall' | 'pkill'
+/** The effects meant; 'popups' is all of them; null is a name nobody answers to. */
+export type Targets = GagName[] | 'popups' | null
+
+const NAMES: Partial<Record<GagName, string[]>> = {
+  rick: ['rick', 'rickroll', 'rick roll', 'astley'],
+  cena: ['cena', 'john', 'johncena', 'john cena', 'jumpscare', 'jump scare', 'scare'],
+  omae: ['omae', 'nani'],
+  cat: ['cat', 'kitty', 'meow'],
+  julien: ['julien', 'julian', 'king julien', 'king julian', 'madagascar', 'lemur', 'tell me'],
+  flood: ['flood', 'coffee', 'brew'],
+  summon: ['summon', 'idris', 'portrait'],
+  cookie: ['cookie', 'cookies'],
+  wipe: ['wipe'],
+  moon: ['moon', 'gravity', 'pile'],
+}
+const VIDEOS: GagName[] = ['rick', 'cena', 'omae', 'cat', 'julien']
+
+/** `kill rick`, `kill -9 rick`, `killall video`, `pkill -f popup`. Null: not one of these commands. `rest` is already tidied. */
+export function readKill(rest: string): Extract<Action, { k: 'kill' }> | null {
+  const m = /^(kill|killall|pkill)(?: (.*))?$/.exec(rest)
+  if (!m) return null
+  const cmd = m[1] as KillCmd
+  const args = (m[2] ?? '').split(' ').filter(Boolean)
+  while (args[0]?.startsWith('-')) args.shift() // -9, -f, -SIGKILL: all the same here
+  const word = args.join(' ')
+  if (!word) return { k: 'kill', cmd, word: '', targets: null }
+  const key = word.replace(/\.(mp4|webm|exe|sh)$/, '').replace(/[_-]+/g, ' ')
+  if (cmd === 'pkill' && /^pop ?ups?$/.test(key)) return { k: 'kill', cmd, word, targets: 'popups' }
+  if (cmd === 'killall' && /^videos?$/.test(key)) return { k: 'kill', cmd, word, targets: VIDEOS }
+  const hit = (Object.keys(NAMES) as GagName[]).filter((g) => NAMES[g]!.includes(key))
+  return { k: 'kill', cmd, word, targets: hit.length ? hit : null }
+}
+
 const EGGS: Record<string, string> = {
+  top: 'top', htop: 'htop', ps: 'ps', df: 'df', du: 'du', free: 'free', curl: 'curl', wget: 'wget', ssh: 'ssh', grep: 'grep', mkdir: 'mkdir',
+  touch: 'touch', rm: 'rm', tail: 'tail', head: 'head', which: 'which',
   hello: 'hello', hi: 'hello', hey: 'hello', please: 'please', su: 'su', 'su root': 'su', 'su -': 'su', pwd: 'pwd', cd: 'cd',
   vim: 'vim', vi: 'vim', nano: 'vim', emacs: 'vim', ':q': 'quitvim', ':wq': 'quitvim', ':q!': 'quitvim', ping: 'ping',
   reboot: 'reboot', shutdown: 'reboot', poweroff: 'reboot', 'shutdown now': 'reboot', uname: 'uname', 'uname -a': 'uname', date: 'date',
@@ -49,7 +89,7 @@ const EGGS: Record<string, string> = {
   cv: 'cv', resume: 'cv', '42': 'fortytwo', apt: 'apt', 'apt update': 'apt', 'apt-get': 'apt', 'apt upgrade': 'apt',
 }
 /** A word followed by anything still gets its reply: "ping google", "git status", "echo hi". */
-const EGG_WITH_ARGS = new Set(['cd', 'ping', 'echo', 'git', 'chmod', 'vim', 'vi', 'nano', 'apt', 'apt-get', 'ping', 'uname'])
+const EGG_WITH_ARGS = new Set(['cd', 'ping', 'echo', 'git', 'chmod', 'vim', 'vi', 'nano', 'apt', 'apt-get', 'uname', 'man', 'top', 'htop', 'ps', 'df', 'du', 'free', 'curl', 'wget', 'ssh', 'grep', 'mkdir', 'touch', 'rm', 'tail', 'head', 'which'])
 export const EGG_KEYS = Object.keys(EGGS)
 
 /** Edit distance, where swapping two neighbouring letters counts as one slip. */
@@ -81,11 +121,16 @@ export function resolve(raw: string, ctx: Context): Action {
   const words = rest.replace(/[_-]+/g, ' ')
   if (/^make (me )?a sandwich$/.test(words)) return { k: 'sandwich' }
   if (rest === 'help' || rest === 'whoami' || rest === 'ls' || rest === 'history' || rest === 'clear' || rest === 'exit') return { k: 'builtin', name: rest }
+  if (/^ls( -\w+)+$/.test(rest)) return { k: 'builtin', name: 'ls' }
+  const kill = readKill(rest)
+  if (kill) return kill
   const entry = ctx.secrets.find((s) => s.command === rest)
   if (entry) {
     if (entry.requiresUnlock && (!hadSudo || !ctx.unlocked(entry))) return { k: 'locked', entry, hadSudo }
     return { k: 'secret', entry }
   }
+  // `cat` on its own is a hidden word; with something after it, it reads a file
+  if (rest.startsWith('cat ')) return { k: 'file', name: rest.slice(4) }
   const head = rest.split(' ')[0]
   const egg = EGGS[rest] ?? (EGG_WITH_ARGS.has(head) ? EGGS[head] : undefined)
   if (egg) return { k: 'egg', egg }
@@ -94,7 +139,7 @@ export function resolve(raw: string, ctx: Context): Action {
 }
 
 /**
- * Tab. `known` is the commands of secrets already found: an unfound word can never be completed or listed.
+ * Tab. `known` is the commands of secrets already found, and nothing else: an unfound word can never be completed or listed.
  * One match fills the line; several fill their common start and are listed.
  */
 export function complete(input: string, known: readonly string[]): { value: string; options: string[] } {
@@ -102,7 +147,7 @@ export function complete(input: string, known: readonly string[]): { value: stri
   const prefix = m?.[1] ?? ''
   const typed = (m?.[2] ?? '').toLowerCase()
   if (!typed.trim()) return { value: input, options: [] }
-  const all = [...new Set<string>([...BUILTINS, ...known])]
+  const all = [...new Set<string>(known)]
   const options = all.filter((c) => c.startsWith(typed)).sort()
   if (!options.length) return { value: input, options: [] }
   let common = options[0]

@@ -24,6 +24,14 @@ function ac(): AudioContext | null {
   } catch { return null }
 }
 
+/** Silences everything already playing or scheduled, at once (a gag has been stopped). The next sound starts afresh. */
+export function hushSounds() {
+  if (!ctx) return
+  const old = ctx
+  ctx = null
+  void old.close().catch(() => {})
+}
+
 const MASTER = 0.22
 
 // One shared mixer: a compressor keeps many overlapping sounds from clipping, a high-pass takes out rumble nobody can hear

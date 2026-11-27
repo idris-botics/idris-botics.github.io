@@ -3,7 +3,7 @@
 // Usage: node --experimental-strip-types tests/wish.mjs [url]   (SHOTS=dir for screenshots, ONLY=a,b for some sections)
 // A local url may serve either build; the published site must never carry a test shortcut.
 import { chromium, devices } from '@playwright/test'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { enterChaos, sayWord } from './enter-chaos.mjs'
 import { SECRETS, secretsFor } from '../src/chaos/secretsRegistry.ts'
 
@@ -31,7 +31,7 @@ const SUDO = await (async () => {
   await p.locator('.ach > .btn').first().waitFor({ timeout: 30000 })
   const text = await p.locator('.ach > .btn').first().innerText()
   await ctx.close()
-  return /\/\s*28\b/.test(text)
+  return /\/\s*29\b/.test(text)
 })()
 console.log(SUDO ? '(this site has the sudo console on)' : '(sudo is hidden on this site: computers count what phones count)')
 const ids = (keyboard) => secretsFor(keyboard && SUDO).map((s) => s.ach)
@@ -160,13 +160,14 @@ await section('computer', async () => {
   const v = await stored(p)
   check(text.includes(TEXT), "the owner's words, exactly")
   check(text.includes(FINE), 'the fine print, exactly')
-  check(/under an hour\. One per person, for the first 10 people who claim\./.test(text), 'the other limits are printed')
+  check(/under an hour\. One per person, first 10 people to claim\./.test(text), 'the other limits are printed')
+  check(/certificate of one small wish/i.test(text) && /To claim it, mail idris\.connected@gmail\.com/.test(text), 'it is a certificate, and says to mail to claim it')
+  check(text.split(/\s+/).length <= 95, `few words on it (${text.split(/\s+/).length})`)
   check(/^WISH-\d{8}-[0-9A-HJKMNP-TV-Z]{6}$/.test(v.code) && text.includes(v.code), `a dated voucher code is shown (${v.code})`)
   const today = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
   const months = (v.expires.slice(0, 4) - v.issued.slice(0, 4)) * 12 + (v.expires.slice(5, 7) - v.issued.slice(5, 7))
   check(v.issued === today && months === 6, `issued today, good for six months (${v.issued} to ${v.expires})`)
   check(/solved clean/i.test(await p.locator('.wish-stamp').first().innerText()), 'stamped Solved clean')
-  check(/legendary line is optional/.test(text), 'it says the legendary line was not needed')
   check((await counter(p)).includes(`${total - 1}/${total}`) && (await count(p, '.remix-flush')) === 0, `counter ${total - 1}/${total}: no Remix without the legendary line`)
   check(v.seen === false, 'not marked seen while it is still open')
   const href = await p.locator('.wish-claim').getAttribute('href')
@@ -182,6 +183,16 @@ await section('computer', async () => {
   await p.locator('.wish-dim').click({ position: { x: 8, y: 8 }, force: true })
   await wait(p, 400)
   check((await count(p, '.wish-card')) === 1, 'a stray click outside does not throw it away')
+  // the certificate to keep: drawn in the browser, and nothing is asked of any server for it
+  const asked = sent.length
+  const [file] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.locator('.wish-save').click()])
+  const bytes = readFileSync(await file.path())
+  check(file.suggestedFilename() === `wish-certificate-${v.code}.png`, `Download saves ${file.suggestedFilename()}`)
+  check(bytes.subarray(1, 4).toString() === 'PNG' && bytes.readUInt32BE(16) === 1754 && bytes.readUInt32BE(20) === 1240 && bytes.length > 40000, `a full A4 picture (${bytes.readUInt32BE(16)} x ${bytes.readUInt32BE(20)}, ${Math.round(bytes.length / 1024)} KB)`)
+  if (SHOTS) writeFileSync(`${SHOTS}/certificate.png`, bytes)
+  await wait(p, 500)
+  check(/Certificate saved\./.test(await cardText(p)), 'and says it saved it')
+  check(!sent.slice(asked).some((s) => /POST |wish-claim|\bWISH-/.test(s) && !s.startsWith('blob:')), 'nothing about it leaves the browser')
   await p.locator('.wish-copy').click()
   await wait(p, 500)
   const copied = await p.evaluate(() => navigator.clipboard.readText())

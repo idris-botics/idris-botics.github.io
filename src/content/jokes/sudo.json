@@ -3,19 +3,14 @@
   "jaReview": "needs-native-review",
   "narrator": "robot",
   "welcome": [
-    { "en": "Permissions console. Type help if you are brave.", "ja": "権限コンソール。勇気があれば help と打ってください。" },
+    { "en": "Permissions console. Proceed if you are brave.", "ja": "権限コンソール。勇気があればどうぞ。" },
     { "en": "Welcome, victim. The terms and conditions are that there are none.", "ja": "ようこそ、victim。利用規約は、特にありません。" },
     { "en": "You found the back door. Please wipe your feet.", "ja": "裏口を見つけましたね。足を拭いてから入ってください。" },
-    { "en": "Almost a root shell. Type help before you type anything expensive.", "ja": "ほぼ root シェルです。高くつくものを打つ前に help をどうぞ。" },
+    { "en": "Almost a root shell. Think before you type anything expensive.", "ja": "ほぼ root シェルです。高くつくものは、よく考えてから打ってください。" },
     { "en": "Permissions desk. No queue. No supervision. No refunds.", "ja": "権限窓口です。行列なし。監督なし。返金なし。" },
     { "en": "Connected. The robot is pretending it did not see you come in.", "ja": "接続しました。ロボットは、あなたが入ってきたのを見なかったことにしています。" },
-    { "en": "A terminal at last. Somebody here reads instructions. Try help.", "ja": "ついにターミナルです。説明を読む人がいました。help をお試しください。" },
+    { "en": "A terminal at last. You look like somebody who reads instructions. There are none.", "ja": "ついにターミナルです。説明を読む人のようですね。説明はありません。" },
     { "en": "Session opened. Everything you type will be judged, gently.", "ja": "セッション開始。入力はすべて、やさしく採点されます。" }
-  ],
-  "help": [
-    { "en": "Words hide around this site. Run one here and the robot does it with full permission: bigger, louder, sillier.", "ja": "このサイトには言葉が隠れています。ここで実行すると、ロボットは全権限で、より大きく、うるさく、くだらなくやります。" },
-    { "en": "Built in: help, whoami, ls, history, clear, exit, man sudo. Typing sudo first is optional in here.", "ja": "組み込み：help、whoami、ls、history、clear、exit、man sudo。ここでは先頭の sudo は省略できます。" },
-    { "en": "Tab completes what you already know. Up arrow brings back your past. !! repeats your last decision.", "ja": "Tab は知っているものを補完します。上矢印で過去が戻ります。!! は直前の決断を繰り返します。" }
   ],
   "errors": [
     { "en": "I looked in every drawer. Not there.", "ja": "引き出しは全部見ました。ありません。" },
@@ -104,7 +99,6 @@
     "moonLocked": { "en": "moon: button privileges revoked. This applies to root as well.", "ja": "moon：ボタンの使用権限は取り消し済みです。root も同じです。" },
     "stuffed": { "en": "cookie: refused. Not even root can make me eat that right now.", "ja": "cookie：拒否。今は root の命令でも食べられません。" },
     "nothingToRepeat": { "en": "Nothing to repeat. You have not done anything yet. Impressive restraint.", "ja": "繰り返すものがありません。まだ何もしていません。見事な自制心です。" },
-    "lsEmpty": { "en": "total 0. Nothing found yet. The folder is judging you.", "ja": "合計 0。まだ何もありません。フォルダがあなたを見ています。" },
     "historyEmpty": { "en": "No history. A spotless record. Suspicious.", "ja": "履歴なし。完璧にきれいです。あやしいですね。" },
     "whoami": { "en": "victim, {n} of {m} secrets found", "ja": "victim、隠し要素 {m} 件中 {n} 件を発見" },
     "whoamiAch": { "en": "achievements: {a}/{b}", "ja": "実績：{a}/{b}" },
@@ -176,7 +170,7 @@
     "su": { "en": "There is only one root on this site, and it is a houseplant.", "ja": "このサイトの root は1つだけで、観葉植物の根です。" },
     "pwd": { "en": "/home/victim/portfolio. You are here. No way round that.", "ja": "/home/victim/portfolio。あなたはここにいます。" },
     "cd": { "en": "There is nowhere else to go. Try scrolling.", "ja": "ほかに行く場所はありません。スクロールをお試しください。" },
-    "vim": { "en": "vim: opened. Good luck leaving. I am kidding. Type exit.", "ja": "vim を開きました。脱出をお祈りします。冗談です。exit と打ってください。" },
+    "vim": { "en": "vim: opened. Good luck leaving. I am kidding. You never went in.", "ja": "vim：開きました。脱出、頑張ってください。冗談です。そもそも入っていません。" },
     "quitvim": { "en": "You escaped vim without ever being in it. Impressive.", "ja": "入ってもいない vim から脱出しました。お見事です。" },
     "ping": { "en": "pong. Round trip: one robot blink.", "ja": "pong。往復時間：ロボットのまばたき1回。" },
     "reboot": { "en": "I would, but I have only just got comfortable.", "ja": "したいのですが、ちょうど落ち着いたところです。" },
@@ -186,7 +180,7 @@
     "make": { "en": "make: *** No rule to make target 'effort'. Stop.", "ja": "make: *** ターゲット 'effort' を作るルールがありません。中止。" },
     "git": { "en": "git push --force on a Friday? Not in this house. Not any day.", "ja": "金曜に git push --force？ この家では禁止です。何曜日でも。" },
     "chmod": { "en": "chmod 777 on a robot. Absolutely not.", "ja": "ロボットに chmod 777？ 絶対にだめです。" },
-    "man": { "en": "What manual page do you want? There is exactly one: man sudo.", "ja": "どのマニュアルですか？ 1つだけあります：man sudo。" },
+    "man": { "en": "What manual page do you want? There is exactly one, and it is about the word that got you in here.", "ja": "どのマニュアルですか？ 1つだけあります。あなたがここに入るのに使った言葉のものです。" },
     "hire": { "en": "Excellent command. No sudo needed: {email}", "ja": "すばらしいコマンドです。sudo は不要です：{email}" },
     "cv": { "en": "The CV is beside the Email button at the top of the page. Least secret thing here.", "ja": "履歴書はページ上部のメールボタンの隣です。ここで一番秘密でないものです。" },
     "fortytwo": { "en": "Correct answer. Wrong terminal.", "ja": "正しい答えです。ターミナルが違います。" },

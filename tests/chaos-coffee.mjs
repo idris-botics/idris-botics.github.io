@@ -9,7 +9,7 @@ const check = (ok, msg) => { console.log(ok ? 'PASS' : 'FAIL', msg); if (!ok) ba
 for (const [name, w, h] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
   // the phone is a real touch phone: it must count 23 and gain nothing from the crawl. A computer has "Survived the crawl" on the way in.
   const phone = name === 'phone'
-  const had = phone ? 0 : 1, total = phone ? 23 : 28
+  const had = phone ? 0 : 1, total = phone ? 23 : 29
   const p = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: phone, hasTouch: phone })).newPage()
   const errs = []
   p.on('pageerror', (e) => errs.push(String(e)))

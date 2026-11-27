@@ -5,6 +5,7 @@ import { markHelped, noteHint } from './hintsStore'
 import { lastLeft, nextToHint, secretsFor } from './secretsRegistry'
 import { useKeyboardDevice } from './device'
 import Clip from './Clip'
+import { useGag } from './gags'
 import ProgressTools from './ProgressTools'
 import { HOST_THIRD_PARTY_CLIPS } from './config'
 
@@ -57,6 +58,7 @@ export default function HintBot({ lang, found, fire, award, remixMap }: Props) {
   const [step, setStep] = useState<Step | null>(null)
   const [bubble, setBubble] = useState('')
   const [clip, setClip] = useState(false)
+  useGag('julien', clip, () => setClip(false)) // stopped is not watched: it earns nothing
   const keyboard = useKeyboardDevice()
   const list = secretsFor(keyboard) // touch-only devices are never hinted at things that need a keyboard
   const live = useRef({ found, list })

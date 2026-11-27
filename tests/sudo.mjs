@@ -32,7 +32,9 @@ const gone = async (p, sel, ms = 6000) => { try { await p.waitForFunction((s) =>
 const type = (p, s) => p.keyboard.type(s, { delay: 30 })
 const win = (p) => p.locator('.sudo-win')
 const openConsole = async (p) => { await p.locator('.sudo-live').waitFor({ state: 'attached' }); await p.evaluate(() => document.activeElement?.blur?.()); await type(p, 'sudo'); return seen(p, '.sudo-win', 5000) }
-const run = async (p, line) => { await p.locator('#sudo-input').fill(line); await p.keyboard.press('Enter') }
+// this test runs far more than one balance covers (tests/tokens.mjs has the usage limit): a full tank before each line
+const topUp = (p) => p.evaluate(() => dispatchEvent(new CustomEvent('portfolio:test-pace', { detail: 100 })))
+const run = async (p, line) => { await topUp(p); await p.locator('#sudo-input').fill(line); await p.keyboard.press('Enter') }
 const screenText = (p) => p.locator('.sudo-scroll').innerText()
 const settled = async (p) => { await wait(p, 1150); return screenText(p) }
 const lastOut = async (p) => (await p.locator('.sudo-scroll .sl').allInnerTexts()).join('\n')
@@ -190,10 +192,10 @@ await section('console', async () => {
   await openConsole(p)
   await run(p, 'help')
   let t = await settled(p)
-  check(/whoami/.test(t) && !/\b(coffee|omae|cookie|moon|cat|roll|estop)\b/i.test(await p.locator('.sudo-scroll .sl-man').allInnerTexts().then((a) => a.join('\n'))), 'help explains and names no secret')
+  check(/The robot says: /.test(t) && !/\b(whoami|history|man sudo|ls|clear|exit|coffee|omae|cookie|moon|cat|roll|estop)\b/i.test(await p.locator('.sudo-scroll .sl-man').allInnerTexts().then((a) => a.join('\n'))), 'help is one in-character line that names no command and no secret')
   await run(p, 'whoami')
   t = await settled(p)
-  check(/victim, 1 of 8 secrets found/.test(t) && /achievements: 1\/28/.test(t), 'whoami: secrets and the achievements counter')
+  check(/victim, 1 of 8 secrets found/.test(t) && /achievements: 1\/29/.test(t), 'whoami: secrets and the achievements counter')
   await run(p, 'ls')
   check(/estop/.test(await settled(p)), 'ls lists what has been found')
   // Tab

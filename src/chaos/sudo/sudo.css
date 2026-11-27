@@ -45,8 +45,9 @@
 @keyframes sudo-shake { 25% { transform: translateX(-3px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
 
 /* above the dim: Restore order (the rest of the header waits), and on the warning screens the buttons that lead on */
-html.sudo-open .site-header { z-index: 710; }
-html.sudo-open .site-header .wrap > :not(.chaos-btn) { pointer-events: none; }
+/* only with the dim: docked over a takeover there is none, and a raised header would cover the takeover's own close button */
+html.sudo-open:not(.sudo-docked) .site-header { z-index: 710; }
+html.sudo-open:not(.sudo-docked) .site-header .wrap > :not(.chaos-btn) { pointer-events: none; }
 html.sudo-open .gate .sudo-dim { z-index: 5; }
 html.sudo-open .gate .sudo-win { z-index: 6; }
 html.sudo-open .gate .crawl ~ .gate-actions { z-index: 8; }
@@ -116,3 +117,41 @@ html:has(.sudo-reveal) .site-header .wrap > :not(.chaos-btn) { pointer-events: n
   .sr-stamp, .sr-toast:not(.sr-wait), .sr-dim { animation: sudo-fade 180ms ease-out !important; }
   .sudo-crumbs { display: none; }
 }
+
+/* the usage meter: a thin bar under the title bar */
+.sudo-use { display: flex; align-items: center; gap: 10px; flex: none; padding: 5px 14px; border-bottom: 2px solid #26221f; background: #fdeecb; font-size: 16px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
+.sudo-use-bar { flex: 1; min-width: 40px; height: 9px; overflow: hidden; background: #fff8ea; border: 2px solid #26221f; border-radius: 999px; }
+.sudo-use-bar i { display: block; height: 100%; transform-origin: 0 50%; background: #2f9e87; transition: transform 320ms cubic-bezier(0.23, 1, 0.32, 1), background-color 320ms ease; }
+.sudo-use[data-level='mid'] .sudo-use-bar i { background: #d99a1b; }
+.sudo-use[data-level='high'] .sudo-use-bar i { background: #ee6a4c; }
+
+/* opened over a takeover: a small window in a corner. No dim, and nothing outside it is blocked. Where it goes is worked out in useDock.ts */
+.sudo-layer.docked .sudo-win { pointer-events: auto; translate: var(--dx, 0px) var(--dy, 0px); animation: sudo-dock-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.sudo-layer.docked.glide .sudo-win { transition: left 260ms cubic-bezier(0.23, 1, 0.32, 1), top 260ms cubic-bezier(0.23, 1, 0.32, 1); }
+.sudo-layer.docked.leaving .sudo-win { pointer-events: none; animation: sudo-out 180ms cubic-bezier(0.23, 1, 0.32, 1) forwards; }
+.sudo-layer.docked .sudo-frame { box-shadow: 4px 4px 0 #26221f; }
+.sudo-layer.docked .sudo-bar { min-height: 38px; }
+.sudo-layer.docked .sudo-x { height: 38px; }
+.sudo-layer.docked .sudo-use { padding-block: 2px; }
+.sudo-layer.docked .sudo-scroll { min-height: 56px; padding: 6px 10px 8px; }
+.sudo-layer.docked .sudo-prompt { column-gap: 6px; margin-top: 2px; line-height: 1.35; }
+@keyframes sudo-dock-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sudo-use-bar i, .sudo-layer.docked.glide .sudo-win { transition: none; }
+  .sudo-layer.docked .sudo-win { animation: sudo-fade 160ms ease-out !important; }
+  .sudo-layer.docked.leaving .sudo-win { animation: sudo-unfade 150ms ease-out forwards !important; }
+}
+
+/* terminal colours (highlight.ts), each at least 4.5:1 on the cream. Colour is never the only sign: an unknown command also says so */
+.sudo-win .sh-user { color: #17673a; font-weight: 700; }
+.sudo-win .sh-path { color: #1f55a8; font-weight: 700; }
+.sudo-win .sh-sudo { color: #7b2d8e; font-weight: 700; }
+.sudo-win .sh-cmd { color: #0a6170; font-weight: 700; }
+.sudo-win .sh-ok { color: #17673a; font-weight: 700; }
+.sudo-win .sh-bad { color: #b3261e; font-weight: 700; }
+.sudo-win .sh-flag { color: #85530a; }
+.sudo-win .sh-arg { color: #1f55a8; }
+.sudo-win .sh-dim { color: #6a5f52; }
+.sudo-win .sh-exe { color: #17673a; font-weight: 700; }
+.sudo-win .sh-head { color: #7b2d8e; }
+.sudo-prompt input { color: #26221f; }

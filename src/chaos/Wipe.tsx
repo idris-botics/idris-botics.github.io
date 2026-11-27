@@ -15,7 +15,9 @@ type Props = {
   /** Puts every piece back. Safe to call when nothing has fallen. */
   endFall: () => void
   onFall: () => void
-  onDone: (how: 'done' | 'cancelled') => void
+  onDone: (how: 'done' | 'cancelled' | 'stopped') => void
+  /** Filled with the way to stop it from outside (a kill command, or the usage limit). */
+  stopRef?: { current: ((why: 'kill' | 'tokens') => void) | null }
 }
 
 /**
@@ -23,7 +25,7 @@ type Props = {
  * runs beside a big CANCEL button that really cancels, then the pieces of the page drop, and a moment later they are all put back.
  * With reduced motion it is words only: nothing falls.
  */
-export default function Wipe({ lang, startFall, endFall, onFall, onDone }: Props) {
+export default function Wipe({ lang, startFall, endFall, onFall, onDone, stopRef }: Props) {
   const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [items, setItems] = useState(0)
   const [count, setCount] = useState<number | null>(null)
@@ -33,7 +35,7 @@ export default function Wipe({ lang, startFall, endFall, onFall, onDone }: Props
   useEffect(() => { live.current = { startFall, endFall, onFall, onDone } })
   const over = useRef(false)
   const timers = useRef<number[]>([])
-  const finish = (how: 'done' | 'cancelled') => {
+  const finish = (how: 'done' | 'cancelled' | 'stopped') => {
     if (over.current) return
     over.current = true
     timers.current.forEach(clearTimeout)
@@ -51,7 +53,9 @@ export default function Wipe({ lang, startFall, endFall, onFall, onDone }: Props
     at(WIPE_AT.putBack, () => { if (!still) { live.current.endFall(); sfx('restore') } })
     at(WIPE_AT.done, () => finish('done'))
     // Escape cancels the pretend deletion, and only that: it does not also leave Chaos
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish('cancelled') } }
+    // while the sudo console is open over it, Escape belongs to the console
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.documentElement.classList.contains('sudo-open')) { e.preventDefault(); e.stopImmediatePropagation(); finish('cancelled') } }
+    if (stopRef) stopRef.current = () => finish('stopped')
     addEventListener('keydown', key, true)
     return () => { timers.current.forEach(clearTimeout); timers.current = []; removeEventListener('keydown', key, true); if (!over.current) live.current.endFall() }
     // the show runs once

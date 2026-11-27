@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { wordCounts } from './words'
 import Clip from './Clip'
+import { useGag } from './gags'
 import { fanfare } from './sfx'
 import sudoText from '../content/jokes/sudo.json'
 
@@ -62,7 +63,7 @@ export default function Conjure({ lang, say, award }: Props) {
     live.current.award('idris')
     dispatchEvent(new Event('portfolio:bow'))
     fanfare()
-    window.setTimeout(() => live.current.say(pickLine()[live.current.lang], 6500), 500)
+    sayLater.current = window.setTimeout(() => live.current.say(pickLine()[live.current.lang], 6500), 500)
   }, [])
   const openCat = useCallback(() => {
     if (document.querySelector(BUSY)) return
@@ -84,10 +85,14 @@ export default function Conjure({ lang, say, award }: Props) {
     return () => removeEventListener('keydown', k)
   }, [openSummon, openCat])
 
-  // the portrait closes with a tap or Escape
+  const sayLater = useRef(0)
+  useGag('summon', summon, () => { clearTimeout(sayLater.current); setSummon(false) })
+  useGag('cat', cat, () => setCat(false))
+
+  // the portrait closes with a tap or Escape (which belongs to the sudo console while that is open over it)
   useEffect(() => {
     if (!summon) return
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setSummon(false) } }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.documentElement.classList.contains('sudo-open')) { e.stopPropagation(); setSummon(false) } }
     addEventListener('keydown', esc, true)
     return () => removeEventListener('keydown', esc, true)
   }, [summon])

@@ -42,6 +42,9 @@ import { resetSudoRun } from './sudo/state'
 import sudoText from '../content/jokes/sudo.json'
 import Wipe from './Wipe'
 import { onAward } from './awardChannel'
+import { unloadWhenGone } from './unload'
+import { setDealer, useGag, type AbortWhy } from './gags'
+import { escapeInterval, escapeNow, escapeTimeout } from './escapeClock'
 import { ownerTools, sudoOn } from '../lab'
 import { wordCounts } from './words'
 import { followRobot } from './bubbleFollow'
@@ -183,6 +186,7 @@ export default function Chaos() {
   const remixRef = useRef(remix)
   useEffect(() => { remixRef.current = remix }, [remix])
   const remixMap = useRef(makeRemixMap())
+  useEffect(() => setDealer((w) => (remixRef.current && w in remixMap.current ? remixMap.current[w as RemixWord] : w)), [])
   const awarded = useRef(new Set<string>(ach))
   // progress changed from outside this component (read back from IndexedDB, restored from a save code, or a finished run reset it)
   useEffect(() => {
@@ -227,6 +231,14 @@ export default function Chaos() {
   const [wipe, setWipe] = useState(false)
   const [rootMoon, setRootMoon] = useState(false)
   const rootTimers = useRef<number[]>([])
+  // the timers of each gag that can be stopped (gags.ts): its abort cancels them, so nothing comes back a second later
+  const gagTimers = useRef<Record<'rick' | 'cena' | 'omae' | 'cookie', number[]>>({ rick: [], cena: [], omae: [], cookie: [] })
+  const gagLater = useCallback((g: 'rick' | 'cena' | 'omae' | 'cookie', ms: number, f: () => void) => { gagTimers.current[g].push(window.setTimeout(f, ms)) }, [])
+  const dropTimers = useCallback((g: 'rick' | 'cena' | 'omae' | 'cookie') => { gagTimers.current[g].forEach(clearTimeout); gagTimers.current[g] = [] }, [])
+  useEffect(() => () => { for (const list of Object.values(gagTimers.current)) list.forEach(clearTimeout) }, [])
+  const [rickPending, setRickPending] = useState(false) // on its way: the shake, or sudo's two barrel rolls
+  const spinStop = useRef<(() => void) | null>(null)
+  const omaeShowing = useRef(false)
   useEffect(() => () => rootTimers.current.forEach(clearTimeout), [])
   // touch-only devices keep the 23 they always had; with a keyboard the sudo achievements count too
   const keyboard = useKeyboardDevice()
@@ -235,7 +247,7 @@ export default function Chaos() {
   const [cena, setCena] = useState(0)
   const [pileStage, setPileStage] = useState(0)
   const [restoring, setRestoring] = useState(false) // the page is still being put back: no second press yet
-  const restoreTimer = useRef(0)
+  const restoreTimer = useRef<() => void>(() => {})
   const stopWork = useRef<(() => void) | null>(null)
   useEffect(() => () => { stopWork.current?.() }, [])
   const [count, setCount] = useState(10) // the "you have to wait" countdown: starts at 10 and does not stop at 0
@@ -243,22 +255,19 @@ export default function Chaos() {
   const pileStageRef = useRef(0)
   useEffect(() => {
     if (!restoring) return
-    if (pileStageRef.current !== 1) {
-      const id = window.setInterval(() => setCount((c) => (c <= -10 ? c : c - 1)), 1000)
-      return () => clearInterval(id)
-    }
-    let id = 0, wait = 0
+    if (pileStageRef.current !== 1) return escapeInterval(() => setCount((c) => (c <= -10 ? c : c - 1)), 1000)
+    let stop = () => {}, wait = () => {}
     const down = (stopAt: number, then?: () => void) => {
-      id = window.setInterval(() => setCount((c) => {
-        if (c - 1 <= stopAt) { clearInterval(id); if (then) then() }
+      stop = escapeInterval(() => setCount((c) => {
+        if (c - 1 <= stopAt) { stop(); if (then) then() }
         return Math.max(stopAt, c - 1)
       }), 1000)
     }
     down(2, () => {
       setForgot(true)
-      wait = window.setTimeout(() => { setForgot(false); setCount(10); down(0) }, 3000)
+      wait = escapeTimeout(() => { setForgot(false); setCount(10); down(0) }, 3000)
     })
-    return () => { clearInterval(id); clearTimeout(wait); setForgot(false) }
+    return () => { stop(); wait(); setForgot(false) }
   }, [restoring])
   // the pet robot is caffeinated for about 90 s after a coffee run (more if run again), then crashes: see caffeine.ts
   const caf = useCaffeine()
@@ -271,7 +280,7 @@ export default function Chaos() {
   const xBtn = useRef<HTMLButtonElement>(null)
   const xDodges = useRef(0)
   const rickOpenedAt = useRef(0) // the X runs away from the pointer for the first 30 seconds, then holds still (Esc does nothing)
-  useEffect(() => { if (rick) rickOpenedAt.current = performance.now() }, [rick])
+  useEffect(() => { if (rick) rickOpenedAt.current = escapeNow() }, [rick])
   const [xPos, setXPos] = useState<{ x: number; y: number } | null>(null)
   const [cenaPos, setCenaPos] = useState<{ x: number; y: number } | null>(null)
   // a taunt pops up beside the X each time it runs away (rick roll and the John Cena video)
@@ -287,7 +296,7 @@ export default function Chaos() {
   }, [])
   const cenaX = useRef<HTMLButtonElement>(null)
   const cenaShownAt = useRef(0) // the X on the video runs away for its first 30 seconds, then holds still (Esc always closes)
-  useEffect(() => { if (cena === 3) cenaShownAt.current = performance.now() }, [cena])
+  useEffect(() => { if (cena === 3) cenaShownAt.current = escapeNow() }, [cena])
   const [stops, setStops] = useState<{ id: string; at: number }[]>([])
   const toastTimer = useRef<number>(0)
   const collapse = useRef<{ stop: (slow?: boolean) => void } | null>(null)
@@ -541,22 +550,23 @@ export default function Chaos() {
     if (variant > 0) sayText(RICK_AGAIN[(variant - 1) % RICK_AGAIN.length][langRef.current], 3500)
     if (!reduced()) root.classList.add('shake')
     award('rick'); sfx('shake')
-    window.setTimeout(() => { root.classList.remove('shake'); setRick(true) }, reduced() ? 0 : 1700)
-  }, [award, sayText])
+    setRickPending(true)
+    gagLater('rick', reduced() ? 0 : 1700, () => { root.classList.remove('shake'); setRickPending(false); setRick(true) })
+  }, [award, sayText, gagLater])
   const startCena = useCallback((variant: number) => {
     if (variant > 0) sayText(CENA_AGAIN[(variant - 1) % CENA_AGAIN.length][langRef.current], 3000)
     award('cena')
     hitStop(60)
     setCena(1)
-    setTimeout(() => setCena(2), 1050)
-    setTimeout(() => setCena(3), 2600)
-    if (!reduced()) { document.documentElement.classList.add('shake'); setTimeout(() => document.documentElement.classList.remove('shake'), 2300) }
-    setTimeout(() => { setCena((c) => (c === 3 ? c : 0)); if (!document.querySelector('.cena-video')) sched.current?.end('cena') }, 2700)
-  }, [award, sayText])
+    gagLater('cena', 1050, () => setCena(2))
+    gagLater('cena', 2600, () => setCena(3))
+    if (!reduced()) { document.documentElement.classList.add('shake'); gagLater('cena', 2300, () => document.documentElement.classList.remove('shake')) }
+    gagLater('cena', 2700, () => { setCena((c) => (c === 3 ? c : 0)); if (!document.querySelector('.cena-video')) sched.current?.end('cena') })
+  }, [award, sayText, gagLater])
   useEffect(() => {
     const { clock, stop } = watchPage()
     clockRef.current = clock
-    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed, .sudo-win, .sudo-reveal, .wipe, .wish') || !!useStore.getState().wish
+    const busy = () => quietRef.current || document.hidden || !!document.querySelector('.page, .rick, .cena, .omae, .coffee-flood, .coffee-brew, .clip, .cookie, .summon, .pile-note, .wait-note, .blank-site, .remix-flush, .cookie-pile, .scout-dock.stuffed, .sudo-reveal, .wipe, .wish') || !!useStore.getState().wish
     const fire = (force?: string) => {
       const ev = events.current
       const rx = remixRef.current
@@ -608,8 +618,8 @@ export default function Chaos() {
     if (reduced()) return
     const n = light ? 48 : innerWidth < 700 ? 70 : 130
     setStorm(Array.from({ length: n }, (_, i) => ({ id: i, x: Math.random() * 96, y: 6 + Math.random() * 88, s: light ? [34, 46, 58][i % 3] : 30 + Math.random() * 46, r: (Math.random() - 0.5) * 720, d: 0.9 + Math.random() * 0.9, dl: Math.random() * (light ? 0.8 : 1.5) })))
-    for (const [k, ms] of [[1, 250], [2, 600], [3, 1000], [4, 1500]] as const) setTimeout(() => sfx(k % 2 ? 'chomp' : 'pop'), ms)
-    setTimeout(() => setStorm(null), 4400)
+    for (const [k, ms] of [[1, 250], [2, 600], [3, 1000], [4, 1500]] as const) gagLater('cookie', ms, () => sfx(k % 2 ? 'chomp' : 'pop'))
+    gagLater('cookie', 4400, () => setStorm(null))
   }
   useEffect(() => {
     if (!feast || reduced()) return
@@ -699,7 +709,7 @@ export default function Chaos() {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return } // the page falling is not reading
       travelled += Math.abs(scrollY - last)
       last = scrollY
-      if (done || travelled < goal * pageScale() || useStore.getState().wish || document.querySelector('.sudo-win, .sudo-reveal, .wipe')) return
+      if (done || travelled < goal * pageScale() || useStore.getState().wish || document.querySelector('.sudo-reveal, .wipe')) return
       if (!run('rick', 'C', true)) return
       done = true
       noteEvent()
@@ -745,7 +755,7 @@ export default function Chaos() {
     const onScroll = () => {
       if (document.documentElement.classList.contains('all-visible')) { last = scrollY; return }
       travelled += Math.abs(scrollY - last); last = scrollY
-      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || useStore.getState().wish || document.querySelector('.rick, .omae, .clip, .sudo-win, .sudo-reveal, .wipe')) return
+      if (done || travelled < goal * pageScale() || document.documentElement.classList.contains('shake') || useStore.getState().wish || document.querySelector('.rick, .omae, .clip, .sudo-reveal, .wipe')) return
       // never right after another event (the Rick roll): wait until a little active time has passed since it
       if (events.current.count > 0 && (clockRef.current?.activeMs() ?? 0) - events.current.lastAt < 75_000) return
       if (!run('cena', 'C', true)) return
@@ -780,23 +790,23 @@ export default function Chaos() {
   // omae: type it anywhere
   useEffect(() => {
     if (!on('omae')) return
-    let buf = '', showing = false
+    let buf = ''
     const k = (e: KeyboardEvent) => {
       if (!wordCounts(e) || (e.target as HTMLElement).closest('input, textarea, select')) return
       buf = (buf + e.key.toLowerCase()).slice(-4)
-      if (buf !== 'omae' || showing) return // every time it is typed, unless it is already on screen
+      if (buf !== 'omae' || omaeShowing.current) return // every time it is typed, unless it is already on screen
       buf = ''
-      showing = true
       award('omae')
       // the video (a clip Idris chose to host) plays on a loop; with clips switched off, the old text and sting stand in
-      if (HOST_THIRD_PARTY_CLIPS) { setOmaeClip(true); showing = false; return }
+      if (HOST_THIRD_PARTY_CLIPS) { setOmaeClip(true); return }
+      omaeShowing.current = true
       setOmae(1); sfx('sting')
-      setTimeout(() => { setOmae(2); sfx('nani') }, 1700)
-      setTimeout(() => { setOmae(0); showing = false }, 4200)
+      gagLater('omae', 1700, () => { setOmae(2); sfx('nani') })
+      gagLater('omae', 4200, () => { setOmae(0); omaeShowing.current = false })
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [award])
+  }, [award, gagLater])
 
   // Mission Control (and the command box on phones) can run a secret without a keyboard
   const fireWord = useCallback((id: string) => {
@@ -902,21 +912,24 @@ export default function Chaos() {
     if (gag === 'coffee') { setCoffee((c) => ({ n: c.n + 1, root: true })); tell(2500) }
     else if (gag === 'roll') {
       award('roll')
-      const encore = () => { setRickBig(true); sfx('shake'); setRick(true); tell(1500) }
+      const encore = () => { setRickPending(false); setRickBig(true); sfx('shake'); setRick(true); tell(1500) }
       if (reduced()) encore()
-      else { setRoll(true); spinPage(() => rootLater(140, () => spinPage(() => { setRoll(false); rootLater(220, encore) }))) }
+      else {
+        setRoll(true); setRickPending(true)
+        spinStop.current = spinPage(() => gagLater('rick', 140, () => { spinStop.current = spinPage(() => { spinStop.current = null; setRoll(false); gagLater('rick', 220, encore) }) }))
+      }
     } else if (gag === 'omae') {
       const go = () => { typeWord('omae'); tell(2500) }
       if (reduced()) go()
-      else { setNani(true); sfx('sting'); rootLater(1150, go); rootLater(1800, () => setNani(false)) }
+      else { setNani(true); sfx('sting'); gagLater('omae', 1150, go); gagLater('omae', 1800, () => setNani(false)) }
     } else if (gag === 'cat') { root('cat'); setCatEars(true); tell(1500) }
     else if (gag === 'idris') { root('idris'); tell(1500) }
-    else if (gag === 'cookie') { cookieStorm(true); rootLater(reduced() ? 100 : 1900, () => typeWord('cookie')); tell(4500) }
+    else if (gag === 'cookie') { award('cookie'); cookieStorm(true); gagLater('cookie', reduced() ? 100 : 1900, () => typeWord('cookie')); tell(4500) }
     else if (gag === 'moon') { setRootMoon(true); fireWordRef.current('moon'); tell(3000) }
     else { typeWord(gag); tell(2500) } // a secret added later: its plain word, and a caption if it has one
     // cookieStorm only uses state setters and timers
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [award, sayWhenClear, rootLater])
+  }, [award, sayWhenClear, rootLater, gagLater])
   const fireWordRef = useRef(fireWord)
   useEffect(() => { fireWordRef.current = fireWord }, [fireWord])
   useEffect(() => {
@@ -926,7 +939,7 @@ export default function Chaos() {
       else sayText(d.text, d.ms)
     }
     const ran = (e: Event) => runRoot((e as CustomEvent<{ id: string }>).detail.id)
-    const wiping = () => { if (!quietRef.current && !flushingRef.current) { setToast(null); setWipe(true) } }
+    const wiping = () => { if (!quietRef.current && !flushingRef.current) { setToast(null); setWipe(true); award('rootkit') } }
     // the console's requests are only heard when there is a console: otherwise a line in the browser's tools could run them
     const list: [string, (e: Event) => void][] = [['portfolio:say', spoken], ...(sudoOn() ? [['portfolio:sudo-run', ran], ['portfolio:wipe', wiping]] as [string, (e: Event) => void][] : [])]
     for (const [n, f] of list) addEventListener(n, f)
@@ -937,12 +950,45 @@ export default function Chaos() {
   const startFall = useCallback(() => { collapse.current = gravityCollapse(1, { keepHeader: true, inView: true }) }, [])
   const endFall = useCallback(() => { const c = collapse.current; if (c) { collapse.current = null; c.stop() } }, [])
   const wipeFalls = useCallback(() => { quietRef.current = false; sayText(sudoText.wipe.panic[langRef.current], 2600); quietRef.current = true }, [sayText])
-  const wipeOver = useCallback((how: 'done' | 'cancelled') => {
+  const wipeStop = useRef<((why: AbortWhy) => void) | null>(null)
+  const wipeOver = useCallback((how: 'done' | 'cancelled' | 'stopped') => {
     setWipe(false); quietRef.current = false
-    award('rootkit')
+    if (how === 'stopped') return // a kill command or the usage limit: whoever stopped it has already said why
     const line = how === 'cancelled' ? sudoText.wipe.cancelled : reduced() ? sudoText.wipe.doneReduced : sudoText.wipe.done
     sayWhenClear(line[langRef.current], 500)
-  }, [award, sayWhenClear])
+  }, [sayWhenClear])
+
+  // ---- what can be stopped, and how (gags.ts) ----------------------------------------------------------------------------------------------
+  useGag('rick', rick || rickPending, () => {
+    dropTimers('rick'); spinStop.current?.(); spinStop.current = null
+    document.documentElement.classList.remove('shake')
+    setRickPending(false); setRoll(false); setRick(false); setRickBig(false); setXPos(null); setTaunt(null); xDodges.current = 0
+    sched.current?.end('rick')
+  })
+  useGag('cena', cena > 0, () => {
+    dropTimers('cena'); document.documentElement.classList.remove('shake')
+    setCena(0); setCenaPos(null); setTaunt(null)
+    sched.current?.end('cena')
+  })
+  useGag('omae', omaeClip || omae > 0 || nani, () => {
+    dropTimers('omae'); omaeShowing.current = false
+    setOmaeClip(false); setOmae(0); setNani(false)
+  })
+  useGag('cookie', cookie || feast || storm !== null, () => {
+    dropTimers('cookie'); feastTimers.current.forEach(clearTimeout); feastTimers.current = []
+    document.querySelectorAll('.gulp').forEach((e) => e.remove())
+    closeCookie(); setFeast(false); setBites(0); setStorm(null); setStuffed(false)
+  })
+  useGag('moon', pile || restoring, () => {
+    clearTimeout(noteTimer.current); restoreTimer.current()
+    collapse.current?.stop(); collapse.current = null // the quick way back
+    stopWork.current?.(); stopWork.current = null
+    quietRef.current = false
+    setPile(false); setRestoring(false); setNoteUp(false); setRootMoon(false)
+    sched.current?.end(moonId.current)
+  })
+  useGag('wipe', wipe, (why) => wipeStop.current?.(why))
+  useGag('remix', flushing, () => {})
 
   // coffee: type it anywhere
   useEffect(() => {
@@ -1100,8 +1146,8 @@ export default function Chaos() {
     setCount(10)
     setRestoring(true)
     stopWork.current?.(); stopWork.current = startConstruction() // construction noise while the page is "fixed"
-    clearTimeout(restoreTimer.current)
-    restoreTimer.current = window.setTimeout(() => { setRestoring(false); quietRef.current = false; stopWork.current?.(); stopWork.current = null }, pileStageRef.current === 1 ? Math.max(ms + 300, 22000) : ms + 300) // second press: 10 to 2, a 3 s slip, then 10 to 0
+    restoreTimer.current()
+    restoreTimer.current = escapeTimeout(() => { setRestoring(false); quietRef.current = false; stopWork.current?.(); stopWork.current = null }, pileStageRef.current === 1 ? Math.max(ms + 300, 22000) : ms + 300) // second press: 10 to 2, a 3 s slip, then 10 to 0
     sched.current?.end(moonId.current)
   }, [])
 
@@ -1307,7 +1353,7 @@ export default function Chaos() {
           <span className="rail-rocket" style={{ top: `${progress * 100}%` }} aria-hidden="true">🚀<small>{pct}%</small></span>
         </nav>
       )}
-      {wipe && <Wipe lang={lang} startFall={startFall} endFall={endFall} onFall={wipeFalls} onDone={wipeOver} />}
+      {wipe && <Wipe lang={lang} startFall={startFall} endFall={endFall} onFall={wipeFalls} onDone={wipeOver} stopRef={wipeStop} />}
       {nani && (
         <div className="nani-storm" aria-hidden="true">
           {Array.from({ length: 22 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 86 + 2}%`, top: `${(i * 53) % 78 + 6}%`, animationDelay: `${(i % 11) * 0.07}s`, rotate: `${((i * 29) % 40) - 20}deg`, fontSize: `${30 + ((i * 7) % 5) * 11}px` }}>{lang === 'en' ? 'NANI?!' : 'なに？！'}</span>)}
@@ -1316,7 +1362,7 @@ export default function Chaos() {
       {cena > 0 && (
         <div className={cena < 3 ? 'cena' : 'cena cena-steady'} role="dialog" onPointerMove={(e) => {
           const x = cenaX.current
-          if (!x || cena < 3 || performance.now() - cenaShownAt.current > 30000) return
+          if (!x || cena < 3 || escapeNow() - cenaShownAt.current > 30000) return
           const r = x.getBoundingClientRect()
           if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) > 160) return
           const m = 28
@@ -1361,7 +1407,7 @@ export default function Chaos() {
         <div className={rickBig ? 'rick rick-big' : 'rick'} role="dialog" aria-modal="true" aria-label={lang === 'en' ? 'A short interruption' : '少しだけ中断'}
           onPointerMove={(e) => {
             const x = xBtn.current
-            if (!x || performance.now() - rickOpenedAt.current > 30000) return
+            if (!x || escapeNow() - rickOpenedAt.current > 30000) return
             const r = x.getBoundingClientRect()
             if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) > 160) return
             xDodges.current++
@@ -1514,7 +1560,7 @@ function LoopVideo({ className, name, label }: { className: string; name: string
     const vis = () => { if (document.hidden) v.pause(); else if (v.paused && !needTap) void v.play().catch(() => undefined) }
     document.addEventListener('visibilitychange', vis)
     const off = onMuteChange(() => { apply(); if (v.paused) void v.play().catch(() => undefined) })
-    return () => { off(); document.removeEventListener('visibilitychange', vis) }
+    return () => { off(); document.removeEventListener('visibilitychange', vis); unloadWhenGone(v) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // switched off in config.ts (HOST_THIRD_PARTY_CLIPS): nothing is loaded, the pet robot's line stands in
@@ -1531,7 +1577,7 @@ function LoopVideo({ className, name, label }: { className: string; name: string
  * Barrel roll: header, page and footer swing round the middle of the window together: a small wind-up the wrong way,
  * a fast full turn while the page shrinks and blurs, a small overshoot, then it lands. (Fixed things, like the robot and the buttons, stay put.)
  */
-function spinPage(done: () => void) {
+function spinPage(done: () => void): () => void {
   const html = document.documentElement
   const els = ['.site-header', 'main', 'footer'].map((q) => document.querySelector<HTMLElement>(q)).filter((e): e is HTMLElement => !!e)
   html.classList.add('rolling')
@@ -1548,12 +1594,15 @@ function spinPage(done: () => void) {
     el.style.transformOrigin = `${innerWidth / 2 - r.left}px ${innerHeight / 2 - r.top}px`
     return el.animate(frames, { duration: 1900 })
   })
-  setTimeout(() => sfx('thud'), 1450)
+  const thud = window.setTimeout(() => sfx('thud'), 1450)
+  let stopped = false
+  const settle = () => { els.forEach((el) => { el.style.transformOrigin = '' }); html.classList.remove('rolling') }
   Promise.all(anims.map((a) => a.finished.catch(() => null))).then(() => {
-    els.forEach((el) => { el.style.transformOrigin = '' })
-    html.classList.remove('rolling')
+    if (stopped) return
+    settle()
     done()
   })
+  return () => { stopped = true; clearTimeout(thud); anims.forEach((a) => a.cancel()); settle() }
 }
 
 /**
@@ -1706,7 +1755,8 @@ function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?:
       const from = scrollY, t1 = performance.now()
       let scrolling = true
       const stopScroll = () => { scrolling = false }
-      for (const ev of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(ev, stopScroll, { once: true, passive: true })
+      // listened for from the next moment on: the key press that asked for this (Enter on a kill command) is still on its way up
+      window.setTimeout(() => { for (const ev of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(ev, stopScroll, { once: true, passive: true }) }, 0)
       const glide = () => {
         if (!scrolling) return
         const u = Math.min(1, (performance.now() - t1) / ms)

@@ -9,6 +9,7 @@
 // When secrets are added or removed nothing is thrown away: on load every id the registry still knows is kept and only unknown ids are dropped,
 // so x / N stays correct. SCHEMA changes only when the *format* changes; each old format has a migration below.
 import { ACH_NAMES } from './secretsRegistry'
+import { readPace, type Pace } from './tokens/ledger'
 
 export const SCHEMA = 1
 export const PROGRESS_KEY = 'chaos-progress' // localStorage
@@ -24,7 +25,8 @@ const LEGACY_SESSION = 'achievements-state' // schema 0: { v, list, keep }
 
 export type Entry = { found: true; at: number; help: number }
 export type Found = Record<string, Entry>
-export type Saved = { schema: number; updated: number; found: Found }
+/** `pace` is the sudo console's usage ledger (tokens/ledger.ts), under a neutral name. It travels with the record and survives a reset. */
+export type Saved = { schema: number; updated: number; found: Found; pace?: Pace }
 
 const known = (id: string): boolean => Object.prototype.hasOwnProperty.call(ACH_NAMES, id) // not `in`: ids like "constructor" are not secrets
 const isStr = (x: unknown): x is string => typeof x === 'string'
@@ -59,7 +61,8 @@ function sanitize(raw: unknown): Saved | null {
     const o = isObj(e) ? e : {}
     found[id] = { found: true, at: num(o.at, 0), help: Math.min(3, Math.max(0, Math.round(num(o.help, 0)))) }
   }
-  return { schema: SCHEMA, updated: num(raw.updated, 0), found }
+  const pace = readPace(raw.pace)
+  return { schema: SCHEMA, updated: num(raw.updated, 0), found, ...(pace ? { pace } : {}) }
 }
 
 /** Reads progress in any format this site has ever used (or one from a newer build, as far as it can be understood). */
@@ -87,6 +90,23 @@ const nextAt = () => Math.max(Date.now(), ...Object.values(state.found).map((e) 
 export const foundIds = (): string[] =>
   Object.entries(state.found).sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0])).map(([id]) => id)
 export const foundEntry = (id: string): Entry | undefined => state.found[id]
+export const savedPace = (): Pace | undefined => state.pace
+/**
+ * The ledger changed: written to the same places as the rest, once they have been read (see progressReady). The record keeps its time,
+ * so saving a balance never makes this copy of the achievements outvote another. It does not tell the achievement listeners.
+ */
+export function storePace(pace: Pace) {
+  state = { ...state, pace }
+  persist()
+}
+/** Drops the ledger (the owner's labreset): the next reset or save writes the record without it. */
+export function forgetPace() { const next = { ...state }; delete next.pace; state = next }
+/** The newer of two ledgers (the one brought up to date last). */
+const laterPace = (a?: Pace, b?: Pace): Pace | undefined => (!a ? b : !b ? a : b.at > a.at ? b : a)
+
+const earned = new Set<(id: string) => void>()
+/** Told when an achievement is found by doing something here (not when a save code brings it in). */
+export const onAchievementEarned = (fn: (id: string) => void): (() => void) => { earned.add(fn); return () => { earned.delete(fn) } }
 export const subscribeProgress = (fn: () => void): (() => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
 
 // --- the three places -------------------------------------------------------------------------------------------------------------------------
@@ -95,12 +115,22 @@ function readLocal(): Saved | null {
   try { return migrate(JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? 'null')) } catch { return null }
 }
 
-function readCookie(): string[] | null {
+const cookieParts = (): string[] | null => {
   try {
     const m = document.cookie.split('; ').find((c) => c.startsWith(`${COOKIE_NAME}=`))
-    if (!m) return null
-    return decodeURIComponent(m.slice(COOKIE_NAME.length + 1)).split('.').filter(known)
+    return m ? decodeURIComponent(m.slice(COOKIE_NAME.length + 1)).split('.') : null
   } catch { return null }
+}
+function readCookie(): string[] | null {
+  const parts = cookieParts()
+  return parts ? parts.filter(known) : null
+}
+// ~<balance in tenths>_<minute>, both base 36: enough to restore the balance if everything else is cleared
+const cookiePace = (p: Pace): string => `~${Math.round(p.b * 10).toString(36)}_${Math.floor(p.at / 60000).toString(36)}`
+function readCookiePace(): Pace | undefined {
+  const m = cookieParts()?.map((x) => /^~([0-9a-z]+)_([0-9a-z]+)$/.exec(x)).find(Boolean)
+  if (!m) return undefined
+  return readPace({ b: parseInt(m[1], 36) / 10, at: parseInt(m[2], 36) * 60000 }) ?? undefined
 }
 
 const writeLocal = (s: Saved) => { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(s)) } catch { /* storage can be blocked or full */ } }
@@ -169,7 +199,7 @@ export const progressWritesDone = (): Promise<void> => idbQueue
 function persist(idb = true) {
   const snapshot = { ...state, found: { ...state.found } }
   writeLocal(snapshot)
-  writeCookie(Object.keys(snapshot.found))
+  writeCookie([...Object.keys(snapshot.found), ...(snapshot.pace ? [cookiePace(snapshot.pace)] : [])])
   if (idb) queueIdb(snapshot)
 }
 
@@ -194,8 +224,8 @@ function load() {
   let rec = readLocal()
   fromCookie = false
   if (!rec) {
-    const ids = readCookie()
-    if (ids?.length) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries(ids.map((id) => [id, { found: true as const, at: 0, help: 0 }])) }; fromCookie = true }
+    const ids = readCookie(), pace = readCookiePace()
+    if (ids?.length || pace) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries((ids ?? []).map((id) => [id, { found: true as const, at: 0, help: 0 }])), ...(pace ? { pace } : {}) }; fromCookie = true }
   }
   let changed = false
   // older builds: a list in localStorage, or the visit hand-over in sessionStorage. They are folded in, then removed.
@@ -204,7 +234,7 @@ function load() {
   try { legacy.push(JSON.parse(sessionStorage.getItem(LEGACY_SESSION) ?? 'null')) } catch { /* ignore */ }
   for (const raw of legacy) {
     const old = migrate(raw)
-    if (old && Object.keys(old.found).length) { rec = { schema: SCHEMA, updated: Math.max(rec?.updated ?? 0, old.updated), found: union(rec?.found ?? {}, old.found) }; changed = true }
+    if (old && Object.keys(old.found).length) { rec = { schema: SCHEMA, updated: Math.max(rec?.updated ?? 0, old.updated), found: union(rec?.found ?? {}, old.found), ...(rec?.pace ? { pace: rec.pace } : {}) }; changed = true }
   }
   state = rec ?? blank()
   if (changed) persist() // write the merged record back to every place
@@ -227,12 +257,15 @@ export async function hydrateProgress(): Promise<void> {
     return
   }
   const before = JSON.stringify(state.found)
+  // the ledger brought up to date last is the true one; the cookie's copy is only a balance, so the full one wins over it
+  const pace = fromCookie ? idb.pace ?? state.pace : laterPace(state.pace, idb.pace)
   if (fromCookie || idb.updated === state.updated) state = { schema: SCHEMA, updated: Math.max(idb.updated, state.updated), found: union(state.found, idb.found) }
   else if (idb.updated > state.updated) state = idb // it is the newest copy: take it as it is
   // else what we hold is newer: keep it
+  if (pace) state = { ...state, pace }
   fromCookie = false
   if (JSON.stringify(state.found) !== before) { persist(false); notify() }
-  if (idb.updated !== state.updated || JSON.stringify(idb.found) !== JSON.stringify(state.found)) queueIdb({ ...state })
+  if (idb.updated !== state.updated || JSON.stringify(idb.found) !== JSON.stringify(state.found) || JSON.stringify(idb.pace) !== JSON.stringify(state.pace)) queueIdb({ ...state })
 }
 
 /** For tests: read the saved state again from storage (synchronous places only). */
@@ -248,6 +281,7 @@ export function recordAchievement(id: string, help = 0): boolean {
   persist()
   requestPersistence()
   notify()
+  earned.forEach((f) => f(id))
   return true
 }
 
@@ -266,11 +300,12 @@ export function mergeFound(ids: readonly string[]): number {
 
 /** A finished run starts over from zero (the Remix flush). Clears all three places. */
 export function resetProgress() {
-  state = { schema: SCHEMA, updated: bump(), found: {} }
+  state = { schema: SCHEMA, updated: bump(), found: {}, ...(state.pace ? { pace: state.pace } : {}) } // a new run keeps the balance
   fromCookie = false
   persist()
   notify()
 }
 
 load()
-void hydrateProgress()
+/** Resolves once the copy in IndexedDB has been read back. Nothing but an achievement should be saved before it. */
+export const progressReady: Promise<void> = hydrateProgress()

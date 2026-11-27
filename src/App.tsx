@@ -18,7 +18,7 @@ import { hero, aboutText, pathRows, learning, fieldEvents, fieldPhotos, strip, p
 import { personal } from './personal'
 import { restoreHome, useRoute } from './route'
 import { preShell } from './preShell'
-import { isKeyboardDevice } from './chaos/device'
+import { isKeyboardDevice, useKeyboardDevice } from './chaos/device'
 import { labOn, ownerTools, sudoOn } from './lab'
 
 /** The hero picture is a 15 s muted loop built from real build photos and simulation footage. Reduced motion shows the first frame and a play button. */
@@ -228,6 +228,15 @@ export default function App() {
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
+  // only where there is a console: what the visitor does with the site adds to its usage balance (chaos/tokens)
+  const keyboard = useKeyboardDevice()
+  useEffect(() => {
+    if (!keyboard) return
+    let stop = () => {}
+    let gone = false
+    void import('./chaos/tokens/earn').then((m) => { if (!gone) stop = m.startEarning() })
+    return () => { gone = true; stop() }
+  }, [keyboard])
   const warm = () => { void import('./chaos/Chaos'); if (isKeyboardDevice()) void import('./chaos/sudo/Sudo') }
 
   return (

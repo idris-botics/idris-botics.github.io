@@ -1,3 +1,6 @@
+import type { Corner, GagName } from './gags'
+import type { TOKENS } from './tokens/config'
+
 // The registry of every Chaos secret, achievement and activity. One entry here gives a new feature its achievement, its place in the
 // "x / N" counter, its three hint tiers for the hint robot and its "solved" line. See docs/ADDING-A-SECRET.md.
 // The hint robot, the achievements list, the counter and the tests all read this file, so nothing else needs a list of ids.
@@ -25,6 +28,14 @@ export type SecretEntry = {
    * Its lines in content/jokes/sudo.json (results, rootCaptions, man) are optional: there are fallbacks.
    */
   command?: string
+  /** The takeover or effect it puts on screen (gags.ts): what the kill commands stop and what the sudo console steps around. */
+  gag?: GagName
+  /** What running it in the sudo console costs (tokens/config.ts, TIER; a gag with its own price in EFFECT uses that). */
+  tokenTier?: keyof typeof TOKENS.TIER
+  /** In how many installments that is paid while the effect plays. For a gag with times in STAGES_AT it is one more than those. */
+  stages?: number
+  /** The corner the console prefers when it is opened over this effect. Default top-left; it takes another if this one is in the way. */
+  consoleDock?: Corner
   /** What running it through sudo does on top of the normal version. Chaos.tsx implements them by id; with none, the plain word runs. */
   rootVariant?: { description: string }
   /** The command works only with an explicit "sudo", and only after this achievement is unlocked. */
@@ -46,6 +57,7 @@ export type SecretEntry = {
 export const SECRETS: SecretEntry[] = [
   {
     id: 'moon', idx: 0, ach: 'moon', core: true,
+    gag: 'moon', tokenTier: 'expensive', stages: 3, consoleDock: 'bottom-left',
     name: { en: 'Broke the Moon', ja: '月を壊した' },
     trigger: { kind: 'click', text: 'Press the Moon in the hero scene (it says do not press).' },
     hints: [
@@ -60,6 +72,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'roll', idx: 1, ach: 'roll', core: true,
+    gag: 'rick', tokenTier: 'expensive', stages: 3,
     name: { en: 'Rolled the barrel', ja: 'バレルロールをした' },
     trigger: { kind: 'word', text: 'Type roll, or the Konami code.' },
     hints: [
@@ -74,6 +87,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'omae', idx: 2, ach: 'omae', core: true,
+    gag: 'omae', tokenTier: 'expensive', stages: 3,
     name: { en: 'Heard the verdict', ja: '宣告を聞いた' },
     trigger: { kind: 'word', text: 'Type omae.' },
     hints: [
@@ -88,6 +102,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'coffee', idx: 3, ach: 'coffee', core: true,
+    gag: 'flood', tokenTier: 'expensive', stages: 3,
     name: { en: 'Caffeinated', ja: 'カフェイン注入' },
     trigger: { kind: 'word', text: 'Type coffee.' },
     hints: [
@@ -135,6 +150,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'rick', idx: 7, ach: 'rick',
+    gag: 'rick',
     name: { en: 'Got rolled', ja: 'ロールされた' },
     trigger: { kind: 'random', text: 'Keep scrolling: the page shakes, then a famous song plays.' },
     hints: [
@@ -191,6 +207,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'cena', idx: 12, ach: 'cena',
+    gag: 'cena',
     name: { en: 'Heard a name', ja: '名前を聞いた' },
     trigger: { kind: 'random', text: 'A random jumpscare once per visit.' },
     hints: [
@@ -258,6 +275,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'idris', idx: 18, ach: 'idris',
+    gag: 'summon', tokenTier: 'expensive', stages: 3,
     name: { en: 'Summoned the supreme one', ja: '至高の存在を召喚した' },
     trigger: { kind: 'word', text: 'Type idris (any case), here or in the command box.' },
     hints: [
@@ -272,6 +290,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'cat', idx: 19, ach: 'cat',
+    gag: 'cat', tokenTier: 'expensive', stages: 3,
     name: { en: 'Cat person', ja: '猫好き' },
     trigger: { kind: 'word', text: 'Type cat (or tap the cat chip in the command box).' },
     hints: [
@@ -286,6 +305,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'cookie', idx: 20, ach: 'cookie',
+    gag: 'cookie', tokenTier: 'expensive', stages: 2,
     name: { en: 'Shared a cookie', ja: 'クッキーを分け合った' },
     trigger: { kind: 'word', text: 'The cookie banner shows up by itself after a while, or type cookie (or tap the cookie chip in the command box) and let the pet robot deal with it.' },
     hints: [
@@ -300,6 +320,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'asked', idx: 21, ach: 'asked', finalHintClip: false, rewardsClip: true,
+    gag: 'julien',
     name: { en: 'Asked nicely', ja: 'ちゃんとお願いした' },
     trigger: { kind: 'meta', text: 'Watch the "tell me, tell me" clip the hint robot plays when one achievement is left.' },
     hints: [
@@ -322,6 +343,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'survived-crawl', idx: 23, ach: 'survived-crawl', keyboardOnly: true, command: 'estop', requiresUnlock: true,
+    tokenTier: 'estop', stages: 1,
     rootVariant: { description: 'Only exists as sudo estop: halts the warning crawl at its Proceed button. The questions still play.' },
     name: { en: 'Survived the crawl', ja: 'クロールを生き延びた' },
     trigger: { kind: 'click', text: 'Press Proceed (or OK) at the end of the warning crawl.' },
@@ -349,13 +371,14 @@ export const SECRETS: SecretEntry[] = [
     trigger: { kind: 'meta', text: 'Run every hidden word through sudo.' },
     hints: [
       { en: 'Every word you know has a stronger twin.', ja: '知っている言葉には、すべて強力な双子がいます。' },
-      { en: 'The manual lists them all. Open the console and ask for man sudo.', ja: 'マニュアルに全部載っています。コンソールを開いて man sudo と打ってください。' },
+      { en: 'There is a manual, and it lists them all. The console will show it to anyone who knows how to ask.', ja: '全部を載せたマニュアルがあります。頼み方を知っていれば、コンソールが見せてくれます。' },
       { en: 'Run each hidden word in the sudo console, one by one, until the manual has no blanks.', ja: 'sudo コンソールで隠しワードを1つずつ実行してください。マニュアルの空欄がなくなるまで。' },
     ],
     solved: { en: 'Every word, with permission. I have nothing left to hold back.', ja: 'すべての言葉を、許可付きで。もう出し惜しみするものがありません。' },
   },
   {
     id: 'snack', idx: 26, ach: 'snack', keyboardOnly: true,
+    tokenTier: 'expensive', stages: 1,
     name: { en: 'Snack time', ja: 'おやつの時間' },
     trigger: { kind: 'meta', text: 'In the sudo console: make me a sandwich.' },
     hints: [
@@ -367,6 +390,7 @@ export const SECRETS: SecretEntry[] = [
   },
   {
     id: 'rootkit', idx: 27, ach: 'rootkit', keyboardOnly: true,
+    gag: 'wipe', tokenTier: 'expensive', stages: 3, consoleDock: 'bottom-left',
     name: { en: 'Rootkit, but friendly', ja: 'やさしいルートキット' },
     trigger: { kind: 'meta', text: 'In the sudo console: rm -rf / (a pretend deletion, nothing real is touched).' },
     hints: [
@@ -375,6 +399,17 @@ export const SECRETS: SecretEntry[] = [
       { en: 'In the sudo console, type: rm -rf / (it is fake, I promise).', ja: 'sudo コンソールで「rm -rf /」と打ってください（本当に偽物です）。' },
     ],
     solved: { en: 'You tried to delete me. We are still friends. Mostly.', ja: '私を消そうとしましたね。まだ友達です。だいたいは。' },
+  },
+  {
+    id: 'killer', idx: 28, ach: 'killer', meta: true, keyboardOnly: true, finalHintClip: false,
+    name: { en: 'Process killer', ja: 'プロセスキラー' },
+    trigger: { kind: 'meta', text: 'In the sudo console, end running effects the Linux way: while two are running at once, or three in one visit.' },
+    hints: [
+      { en: 'Not everything that starts here has to finish.', ja: 'ここで始まったものを、必ず最後まで見る必要はありません。' },
+      { en: 'Linux has its own way of ending something that is still running. The console understands it.', ja: 'Linux には、実行中のものを終わらせる独自の方法があります。コンソールはそれを理解します。' },
+      { en: 'While effects are playing, open the console and end them as you would end a Linux process, by name: three in one visit.', ja: '演出の再生中にコンソールを開き、Linux のプロセスを終了するように名前を指定して終わらせます。1回の訪問で3つです。' },
+    ],
+    solved: { en: 'Process killer. I will be backing up my memory now.', ja: 'プロセスキラー。念のため、記憶のバックアップを取ります。' },
   },
 ]
 

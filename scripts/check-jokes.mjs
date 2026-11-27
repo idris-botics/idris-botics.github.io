@@ -27,6 +27,10 @@ walk(hints, 'jokes')
 const sudo = JSON.parse(readFileSync('src/content/jokes/sudo.json', 'utf8'))
 walk(sudo, 'sudo')
 if (sudo.draft !== true || sudo.jaReview !== 'needs-native-review') { console.error('sudo.json must carry "draft": true and "jaReview": "needs-native-review"'); missing++ }
+// usage.json (the console's usage limit and its quiet built-ins, the robot narrator): the same
+const usage = JSON.parse(readFileSync('src/content/jokes/usage.json', 'utf8'))
+walk(usage, 'usage')
+if (usage.draft !== true || usage.jaReview !== 'needs-native-review') { console.error('usage.json must carry "draft": true and "jaReview": "needs-native-review"'); missing++ }
 if (missing) process.exit(1)
 console.log(`${total - bad}/${total} caption slots reviewed`)
 if (bad && process.env.CHECK_STRICT === '1') process.exit(1)

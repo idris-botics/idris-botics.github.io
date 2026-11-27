@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { X, Play, Volume2, VolumeX } from 'lucide-react'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { Countdown } from './Countdown'
+import { escapeNow } from './escapeClock'
+import { unloadWhenGone } from './unload'
 
 type Props = {
   /** File name without extension, in public/media/vid (an MP4 is always there, a WebM sometimes). */
@@ -31,12 +33,12 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const [say, setSay] = useState<string | null>(null)
   const sayTimer = useRef(0)
-  const openedAt = useRef(performance.now())
+  const openedAt = useRef(escapeNow())
   const reached = useRef(0)
   const [muted, setMutedState] = useState(isMuted())
   const dodges = useRef(0)
   const base = import.meta.env.BASE_URL
-  const locked = () => (runaway > 0 && performance.now() - openedAt.current < runaway) || (closeAfter > 0 && performance.now() - openedAt.current < closeAfter)
+  const locked = () => (runaway > 0 && escapeNow() - openedAt.current < runaway) || (closeAfter > 0 && escapeNow() - openedAt.current < closeAfter)
   const [closeShown, setCloseShown] = useState(closeAfter === 0)
   useEffect(() => { if (closeAfter > 0) { const id = window.setInterval(() => { if (!locked()) { setCloseShown(true); clearInterval(id) } }, 250); return () => clearInterval(id) } }, [closeAfter]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -49,7 +51,7 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
     // Escape does nothing while a clip is up, and the page behind it does not get the key either: the X is the only way out
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation() } }
     addEventListener('keydown', key, true)
-    return () => { off(); document.removeEventListener('visibilitychange', vis); removeEventListener('keydown', key, true); el?.pause() }
+    return () => { off(); document.removeEventListener('visibilitychange', vis); removeEventListener('keydown', key, true); el?.pause(); if (el) unloadWhenGone(el) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

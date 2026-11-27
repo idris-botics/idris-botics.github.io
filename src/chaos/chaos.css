@@ -607,3 +607,8 @@ html:has(.remix-flush) :is(.end-card, .end-party) { visibility: hidden; }
   .ach { display: flex; flex-direction: column-reverse; align-items: flex-start; }
   .ach ul { margin: 0 0 6px; max-height: min(46vh, 380px); overflow-y: auto; overscroll-behavior: contain; }
 }
+
+/* the sudo console is open over the video: the clock has plainly stopped (escapeClock.ts) */
+.vid-count.held { border-color: #ffd45e; color: #ffd45e; box-shadow: 0 0 10px rgba(255, 212, 94, .7); }
+.vid-count.held .vc-dot { animation: none; background: #ffd45e; }
+.vc-held { font-weight: 800; letter-spacing: .08em; }

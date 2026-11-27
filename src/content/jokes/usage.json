@@ -1,0 +1,137 @@
+{
+  "draft": true,
+  "jaReview": "needs-native-review",
+  "narrator": "robot",
+  "meter": {
+    "text": { "en": "Usage: {n}% used", "ja": "使用量：{n}% 使用済み" },
+    "label": { "en": "Terminal usage limit", "ja": "ターミナルの使用量の上限" }
+  },
+  "warn": {
+    "gentle": [
+      { "en": "Usage is getting high. Might be a good time to read something.", "ja": "使用量が増えてきました。何か読むのにいい頃合いです。" },
+      { "en": "That is a lot of terminal for one sitting. The portfolio is right behind me.", "ja": "一度にしてはずいぶん打ちましたね。ポートフォリオは私のすぐ後ろです。" },
+      { "en": "Heads up: you are running warm. The projects are cool and quiet.", "ja": "お知らせです。少し熱くなっています。プロジェクトは涼しくて静かですよ。" },
+      { "en": "Usage is climbing. I hear there are robots worth looking at around here.", "ja": "使用量が上がっています。このあたりには見る価値のあるロボットがいるそうです。" }
+    ],
+    "firm": [
+      { "en": "Almost out of tokens. Go look at a project.", "ja": "トークンが残りわずかです。プロジェクトを見てきてください。" },
+      { "en": "I am scraping the bottom of the tank. Go explore a little.", "ja": "タンクの底が見えてきました。少し探検してきてください。" },
+      { "en": "Nearly empty. Whatever comes next, make it count.", "ja": "ほぼ空です。次の一手は大事に使ってください。" },
+      { "en": "Last drops. The site is much bigger than this window.", "ja": "最後の数滴です。サイトはこの窓よりずっと広いですよ。" }
+    ],
+    "limit": [
+      { "en": "Usage limit reached. Interact with the site to continue using the terminal.", "ja": "使用量の上限に達しました。ターミナルを続けるには、サイトを操作してください。" },
+      { "en": "That was the last of it. The terminal is resting. The site is not.", "ja": "今ので最後です。ターミナルは休憩中。サイトは営業中です。" },
+      { "en": "Tank empty. Go and wander the site. I will keep the cursor warm.", "ja": "タンクが空です。サイトを散歩してきてください。カーソルは温めておきます。" }
+    ]
+  },
+  "refusals": [
+    { "en": "Usage limit reached. Interact with the site to continue using the terminal.", "ja": "使用量の上限に達しました。ターミナルを続けるには、サイトを操作してください。" },
+    { "en": "Still no tokens. The site has projects. Try them.", "ja": "トークンはまだありません。サイトにはプロジェクトがあります。どうぞ。" },
+    { "en": "The tokens are not that kind of tokens. Go explore.", "ja": "そういうトークンではありません。探検してきてください。" },
+    { "en": "Please stop typing at the empty tank.", "ja": "空のタンクに向かって打つのはやめてください。" }
+  ],
+  "sigh": { "en": "...", "ja": "……" },
+  "sighRobot": { "en": "*the longest sigh a small robot can manage*", "ja": "（小さなロボットにできる限りの、長いため息）" },
+  "more": [
+    { "en": "I admire the persistence. The tank does not.", "ja": "その粘りは尊敬します。タンクは尊敬していません。" },
+    { "en": "Typing harder does not refill it. I checked the physics.", "ja": "強く打っても補充されません。物理は確認済みです。" },
+    { "en": "Zero. Still zero. I counted it twice, which was free for me only.", "ja": "ゼロです。まだゼロです。2回数えました。無料なのは私だけです。" },
+    { "en": "The terminal has left the building. It went to read a project page.", "ja": "ターミナルは外出しました。プロジェクトのページを読みに行ったそうです。" },
+    { "en": "This is now a very expensive notepad that does not save.", "ja": "これはもう、保存もできないとても高価なメモ帳です。" },
+    { "en": "I could do this all day. You, apparently, also could.", "ja": "私は一日中でもできます。どうやらあなたもできそうですね。" },
+    { "en": "The meter is full. My patience is the other meter.", "ja": "使用量のメーターは満杯です。私の忍耐は別のメーターです。" }
+  ],
+  "notEnough": [
+    { "en": "Not enough left for that one. Something smaller might still fit.", "ja": "それには足りません。小さなものならまだ入るかもしれません。" },
+    { "en": "That one costs more than what is left in the tank.", "ja": "それは、タンクの残りより高くつきます。" },
+    { "en": "I would love to. I cannot afford to. Go explore and ask again.", "ja": "やりたいのですが、予算がありません。探検してからもう一度どうぞ。" }
+  ],
+  "closed": { "en": "Terminal closed to protect you from yourself.", "ja": "あなた自身から守るため、ターミナルを閉じました。" },
+  "abort": [
+    { "en": "Out of tokens. I was just getting into it.", "ja": "トークン切れです。ちょうど乗ってきたところだったのに。" },
+    { "en": "Ran dry halfway through. Awkward for both of us.", "ja": "途中で空になりました。お互い気まずいですね。" },
+    { "en": "That show has been cancelled for budget reasons.", "ja": "予算の都合で、この公演は中止になりました。" }
+  ],
+  "wipeCancelled": { "en": "wipe cancelled: usage limit reached", "ja": "wipe cancelled: 使用量の上限に達しました" },
+  "interrupted": { "en": "Process interrupted.", "ja": "プロセスが中断されました。" },
+  "kill": {
+    "nothing": { "en": "kill: nothing to kill. Yet.", "ja": "kill: 終了させるものはありません。今のところは。" },
+    "usage": { "en": "{c}: usage: {c} <name>", "ja": "{c}: 使い方: {c} <name>" },
+    "noProcess": { "en": "{c}: {w}: no such process", "ja": "{c}: {w}: そのようなプロセスはありません" },
+    "done": {
+      "rick": [
+        { "en": "SIGKILL delivered to rick.mp4. It was never gonna give you up. Now it has to.", "ja": "rick.mp4 に SIGKILL を送りました。あなたを諦めないはずでしたが、諦めてもらいます。" },
+        { "en": "rick.mp4 terminated. Technically, it let you down.", "ja": "rick.mp4 を終了しました。厳密には、がっかりさせましたね。" }
+      ],
+      "cena": [
+        { "en": "cena: process terminated. I did not see it happen. Nobody can.", "ja": "cena: プロセスを終了しました。私には見えませんでした。誰にも見えません。" },
+        { "en": "The announcer has been cut off mid-name.", "ja": "名前を呼んでいる途中で、アナウンサーを切りました。" }
+      ],
+      "omae": [
+        { "en": "omae: verdict overturned on appeal.", "ja": "omae: 控訴により判決は取り消されました。" },
+        { "en": "omae: it was already dead. Now it is officially dead.", "ja": "omae: もう死んでいましたが、これで正式に死にました。" }
+      ],
+      "cat": [
+        { "en": "cat: signal ignored. Signal sent again. Cat has left, on its own terms.", "ja": "cat: シグナルは無視されました。再送しました。猫は自分の意思で帰りました。" },
+        { "en": "cat: process closed. No cats were harmed. One is offended.", "ja": "cat: プロセスを閉じました。猫は無事です。ただし機嫌は損ねています。" }
+      ],
+      "julien": [
+        { "en": "julien: his majesty has been asked to stop moving it.", "ja": "julien: 陛下には、踊りを止めていただきました。" },
+        { "en": "julien: royal broadcast ended. Expect a complaint.", "ja": "julien: 王室放送を終了しました。苦情が来るはずです。" }
+      ],
+      "flood": [
+        { "en": "flood: drain opened. The floor will be sticky for a while.", "ja": "flood: 排水口を開けました。床はしばらくベタベタします。" },
+        { "en": "flood: terminated. All that coffee, and nobody got a cup.", "ja": "flood: 終了しました。あれだけのコーヒー、誰も一杯も飲めませんでした。" }
+      ],
+      "summon": [
+        { "en": "summon: the supreme one has been asked to leave. Politely.", "ja": "summon: 至高の存在にお帰りいただきました。丁重に。" },
+        { "en": "summon: portrait taken down. The confetti is being swept up.", "ja": "summon: 肖像画を下ろしました。紙吹雪は掃除中です。" }
+      ],
+      "cookie": [
+        { "en": "cookie: process killed. Crumbs are not a process. They stay in my memory.", "ja": "cookie: プロセスを終了しました。食べかすはプロセスではないので、私の記憶に残ります。" },
+        { "en": "cookie: session cookie expired. By force.", "ja": "cookie: セッションクッキーを強制的に期限切れにしました。" }
+      ],
+      "wipe": [
+        { "en": "wipe: killed before it could pretend any further.", "ja": "wipe: これ以上ごっこが進む前に終了しました。" },
+        { "en": "wipe: deletion deleted.", "ja": "wipe: 削除を削除しました。" }
+      ],
+      "moon": [
+        { "en": "gravity: process terminated. Everything back where it was. Allegedly.", "ja": "gravity: プロセスを終了しました。すべて元の場所に戻りました。たぶん。" },
+        { "en": "moon: collapse cancelled. The paperwork alone saved us an hour.", "ja": "moon: 崩壊を取り消しました。書類仕事が1時間分減りました。" }
+      ]
+    }
+  },
+  "help": [
+    { "en": "The robot says: you already know how to do this.", "ja": "ロボットより：やり方はもう知っているはずです。" },
+    { "en": "The robot says: assistance is a strong word for what happens here.", "ja": "ロボットより：ここで起きることを「ヘルプ」と呼ぶのは言いすぎです。" },
+    { "en": "The robot says: the words are out there on the site. In here they get permission.", "ja": "ロボットより：言葉はサイトのどこかにあります。ここでは許可が下ります。" },
+    { "en": "The robot says: if you have used a terminal before, act natural.", "ja": "ロボットより：ターミナルを使ったことがあるなら、いつも通りで大丈夫です。" },
+    { "en": "The robot says: no menu. No tour. You will be fine.", "ja": "ロボットより：メニューもツアーもありません。大丈夫です。" },
+    { "en": "The robot says: I could tell you. That would make this a very short hobby.", "ja": "ロボットより：教えることもできます。そうすると、この趣味はすぐ終わります。" }
+  ],
+  "files": [
+    { "name": "notes.txt", "text": { "en": "TODO: sleep. TODO: stop writing TODOs.", "ja": "TODO：寝る。TODO：TODO を書くのをやめる。" } },
+    { "name": "do-not-open.txt", "text": { "en": "You had one job.", "ja": "守ることは1つだけでしたね。" } },
+    { "name": "robot.cfg", "text": { "en": "mood=fine\nsarcasm=on\nsleep=never", "ja": "mood=fine\nsarcasm=on\nsleep=never" } }
+  ],
+  "noFile": { "en": "cat: {w}: No such file or directory", "ja": "cat: {w}: そのようなファイルやディレクトリはありません" },
+  "fake": {
+    "top": { "en": "top: one process, and it is you. 100% CPU, all curiosity.", "ja": "top: プロセスは1つ、あなたです。CPU 100%、全部好奇心。" },
+    "ps": { "en": "PID 1: robot. PID 2: robot, pretending to be busy.", "ja": "PID 1：ロボット。PID 2：忙しいふりをしているロボット。" },
+    "df": { "en": "Filesystem: 8 bits total, 7 used, 1 reserved for feelings.", "ja": "ファイルシステム：全8ビット。7ビット使用中、1ビットは感情用に予約。" },
+    "du": { "en": "Most of this disk is snacks.", "ja": "このディスクの大部分はおやつです。" },
+    "free": { "en": "Nothing here is free. Except leaving.", "ja": "ここに無料のものはありません。帰ることを除いては。" },
+    "curl": { "en": "curl: this terminal does not go outside. Neither do I.", "ja": "curl: このターミナルは外に出ません。私も出ません。" },
+    "wget": { "en": "wget: nothing downloaded. I am trying to cut down.", "ja": "wget: 何もダウンロードしていません。控えているところです。" },
+    "ssh": { "en": "ssh: the only host here is me, and I am a terrible host.", "ja": "ssh: ここのホストは私だけで、しかも接待は下手です。" },
+    "grep": { "en": "grep: searched everything. Found: one robot, looking busy.", "ja": "grep: すべて検索しました。結果：忙しそうなロボット1体。" },
+    "mkdir": { "en": "mkdir: a folder, in this economy?", "ja": "mkdir: このご時世にフォルダを？" },
+    "touch": { "en": "touch: please do not. I have only just been polished.", "ja": "touch: やめてください。磨いたばかりです。" },
+    "rm": { "en": "rm: I have hidden the delete key. For everyone.", "ja": "rm: 削除キーは隠しました。全員のために。" },
+    "tail": { "en": "tail: I am a robot. I do not have one. I have asked.", "ja": "tail: 私はロボットなので尻尾はありません。希望は出しました。" },
+    "head": { "en": "head: mine is mostly antenna.", "ja": "head: 私の頭は、ほとんどアンテナです。" },
+    "which": { "en": "which: the one on the left. Always the one on the left.", "ja": "which: 左の方です。いつだって左の方です。" },
+    "htop": { "en": "htop: like top, but with colours, so you can worry in more detail.", "ja": "htop: top に色がついたものです。より細かく心配できます。" }
+  }
+}
