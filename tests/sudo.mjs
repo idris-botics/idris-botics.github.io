@@ -42,7 +42,8 @@ const found = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.getIte
 const counter = (p) => p.locator('.ach .btn').first().innerText().catch(() => '')
 const mode = (p) => p.evaluate(() => document.documentElement.dataset.mode)
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }) }
-const toCrawl = async (p) => { await p.getByRole('button', { name: 'Enter Chaos' }).click(); await p.getByRole('button', { name: 'Proceed', exact: true }).click(); await seen(p, '.crawl') }
+// (the console's code is fetched when the warning screens open: a test that types at once waits for it to arrive)
+const toCrawl = async (p) => { await p.getByRole('button', { name: 'Enter Chaos' }).click(); await p.getByRole('button', { name: 'Proceed', exact: true }).click(); await seen(p, '.crawl'); await p.locator('.sudo-live').waitFor({ state: 'attached', timeout: 30000 }) }
 const finishCrawl = async (p) => { await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true }))); await p.getByRole('button', { name: 'OK', exact: true }).click() }
 const overlap = (p, a, c) => p.evaluate(([x, y]) => {
   const r = document.querySelector(x)?.getBoundingClientRect(), s = document.querySelector(y)?.getBoundingClientRect()
@@ -395,7 +396,13 @@ await section('wipe', async () => {
     await p.evaluate(() => { localStorage.setItem('keep-me', 'yes'); sessionStorage.setItem('keep-me', 'yes') })
     await p.evaluate(spy)
     const before = await p.evaluate(() => ({ local: Object.keys(localStorage).sort(), cookie: document.cookie, y: scrollY }))
-    const reqs = []; p.on('request', (r) => { if (r.method() !== 'GET' || !['image', 'media', 'font', 'script', 'stylesheet'].includes(r.resourceType())) reqs.push(`${r.method()} ${r.url()}`) })
+    // the live site's own Google Analytics page views are allowed; nothing else is, and they must not carry anything about the console
+    const ga = (u) => /^https:\/\/(www\.google-analytics\.com|www\.googletagmanager\.com|[a-z0-9-]+\.analytics\.google\.com)\//.test(u)
+    const reqs = []; p.on('request', (r) => {
+      const sent = decodeURIComponent(r.url()) + (r.postData() ?? '')
+      if (ga(r.url())) { if (/sudo|rm -rf|rootkit|chaos.progress/i.test(sent)) reqs.push(`analytics carried console data: ${r.url()}`); return }
+      if (r.method() !== 'GET' || !['image', 'media', 'font', 'script', 'stylesheet'].includes(r.resourceType())) reqs.push(`${r.method()} ${r.url()}`)
+    })
     await openConsole(p)
     await run(p, 'sudo rm -rf /')
     const t0 = Date.now()
