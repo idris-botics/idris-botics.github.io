@@ -19,9 +19,11 @@ const newPage = async (opts = {}) => {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'], ...opts })
   // the random interruptions have their own tests
   await ctx.addInitScript(() => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1'); sessionStorage.setItem('cookie', '1'); sessionStorage.setItem('bugs', '1') } catch { /* ignore */ } })
+  // over a real network the hero video is still downloading long after the page is ready, so "network idle" would never come
+  if (!/localhost/.test(base)) await ctx.route(/hero-reel[^/]*\.(mp4|webm)/, (r) => r.abort())
   const p = await ctx.newPage()
   p.on('pageerror', (e) => errors.push(e.message))
-  await p.goto(url, { waitUntil: 'networkidle' })
+  await p.goto(url, { waitUntil: 'networkidle', timeout: 90000 })
   return { ctx, p }
 }
 const wait = (p, ms) => p.waitForTimeout(ms)
@@ -57,6 +59,11 @@ const section = async (name, fn) => {
 
 await section('where', async () => {
   const { ctx, p } = await newPage()
+  // Calm downloads none of the console: not its code, and not its text
+  const scripts = await p.evaluate(() => performance.getEntriesByType('resource').map((r) => r.name).filter((n) => /\.js(\?|$)/.test(n)))
+  let carried = 0
+  for (const s of scripts) if ((await (await p.request.get(s)).text()).includes('made of 8 bits')) carried++
+  check(scripts.length > 0 && carried === 0, `Calm downloads none of the console's text (${scripts.length} scripts checked)`)
   await type(p, 'sudo')
   await wait(p, 900)
   check((await win(p).count()) === 0, 'Calm: typing sudo does nothing')

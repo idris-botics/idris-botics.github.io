@@ -3,7 +3,6 @@ import { sfx, startMusic } from './chaos/sfx'
 import MuteButton from './chaos/MuteButton'
 import { isKeyboardDevice } from './chaos/device'
 import { crawlSurvived } from './chaos/sudo/signals'
-import sudoText from './content/jokes/sudo.json'
 
 type Lang = 'en' | 'ja'
 type L = { en: string; ja: string }
@@ -60,12 +59,16 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
   const [canSkip, setCanSkip] = useState(false)
   const [caught, setCaught] = useState(false) // said they did not read the message on the last question
   const [halted, setHalted] = useState(false) // "sudo estop": the crawl is stopped and waits at Proceed
-  const [seen, setSeen] = useState(false) // survived this crawl before (and has a keyboard): the first line says how to stop it
+  const [seen, setSeen] = useState<L | null>(null) // survived this crawl before (and has a keyboard): the first line says how to stop it
   const stopMusic = useRef<(() => void) | null>(null)
   useEffect(() => {
     let alive = true
-    // loaded on demand: the saved progress is not part of the first download
-    if (isKeyboardDevice()) void import('./chaos/sudo/state').then((m) => { if (alive) setSeen(m.estopUnlocked()) })
+    // loaded on demand: neither the saved progress nor the console's text is part of the first download
+    if (isKeyboardDevice()) void import('./chaos/sudo/state').then(async (m) => {
+      if (!m.estopUnlocked()) return
+      const text = await import('./content/jokes/sudo.json')
+      if (alive) setSeen(text.default.estop.crawlHint)
+    })
     return () => { alive = false }
   }, [])
   const crawlRef = useRef<HTMLDivElement>(null)
@@ -147,7 +150,7 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
           <div className={reduced || halted ? 'crawl crawl-static' : 'crawl'} data-halted={halted || undefined}>
             <div className="crawl-plane">
               <div className="crawl-inner" ref={crawlRef} onAnimationEnd={() => setReady(true)}>
-                {seen && <p className="crawl-sudo">{sudoText.estop.crawlHint[lang]}</p>}
+                {seen && <p className="crawl-sudo">{t(seen)}</p>}
                 <h2>{t(TITLE)}</h2>
                 <h3>{t(SUB)}</h3>
                 {CRAWL.map((p) => <p key={p.en}>{tt(p)}</p>)}
