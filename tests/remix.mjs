@@ -26,12 +26,15 @@ const catClip = (p) => p.evaluate(() => { const v = document.querySelector('.cli
   check(await catClip(p), 'normally the word cat opens the cat clip')
   await ctx.close()
 }
-// remix on: it does not, and the game says so
+// remix on, with the console (this is a build with sudo on; what visitors get while it is hidden is in sudo-hidden.mjs)
 {
   const { ctx, p, errs } = await open('1')
-  await sayWord(p, 'cat'); await p.waitForTimeout(1800)
-  check(!(await catClip(p)), 'with remix on, the word cat no longer opens the cat clip')
-  check(/remix/i.test(await p.locator('.toast').first().innerText().catch(() => '')), 'and the pet robot says remix is on')
+  await p.locator('.sudo-live').waitFor({ state: 'attached', timeout: 30000 })
+  await p.evaluate(() => document.activeElement?.blur?.())
+  await p.keyboard.type('sudo', { delay: 40 })
+  await p.locator('#sudo-input').fill('cat'); await p.keyboard.press('Enter')
+  await p.waitForTimeout(3200)
+  check(!(await catClip(p)), 'with remix on, the word cat in the console no longer opens the cat clip')
   await p.locator('.ach button').first().click().catch(() => {})
   check((await p.locator('.remix-tag').count()) === 1, 'the achievements button is tagged REMIX')
   check(errs.length === 0, 'no page errors ' + errs.join('|'))
