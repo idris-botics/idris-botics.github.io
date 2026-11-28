@@ -1,6 +1,10 @@
 // Chaos-mode sound effects and music, synthesised with the Web Audio API (no audio files to download).
 // Nothing plays until the visitor has interacted with the page, and the mute switch is remembered for the session.
+import { isAway, onPresence } from './presence'
+
 let ctx: AudioContext | null = null
+// away from the window, everything stops where it is, and goes on when the visitor is back (presence.ts)
+onPresence((gone) => { if (ctx) void (gone ? ctx.suspend() : ctx.resume()).catch(() => {}) })
 // Sound is on by default; the speaker button turns it off, and the choice is remembered for the visit.
 let muted = false
 try { muted = sessionStorage.getItem('sfx-muted') === '1' } catch { /* ignore */ }
@@ -16,7 +20,7 @@ export function setMuted(m: boolean) {
 }
 
 function ac(): AudioContext | null {
-  if (muted) return null
+  if (muted || isAway()) return null // nothing new is started while away, so nothing piles up to burst out later
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()

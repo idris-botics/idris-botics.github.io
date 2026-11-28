@@ -268,7 +268,7 @@ export const SECRETS: SecretEntry[] = [
     trigger: { kind: 'random', text: 'A very rare gold comment from the pet robot.' },
     hints: [
       { en: 'Pure luck. Only some comments are gold.', ja: '完全に運です。金色のコメントはごくわずかです。' },
-      { en: 'One comment in two hundred is legendary. Stay around and read them.', ja: '200回に1回、伝説のコメントが出ます。ここにいて読んでください。' },
+      { en: 'One comment in two hundred is legendary, and far more once it is the last thing left. Stay around and read them.', ja: '伝説のコメントは普段200回に1回。残りがこれだけになると、ぐっと出やすくなります。ここにいて読んでください。' },
       { en: 'There is no shortcut. Stay, explore and read the comments until one turns gold.', ja: '近道はありません。探索しながらコメントを読み、金色になるのを待ってください。' },
     ],
     solved: { en: 'A legendary line. I have never been so proud.', ja: '伝説の一言。こんなに誇らしいことはありません。' },
@@ -344,7 +344,7 @@ export const SECRETS: SecretEntry[] = [
   {
     id: 'survived-crawl', idx: 23, ach: 'survived-crawl', keyboardOnly: true, command: 'estop', requiresUnlock: true,
     tokenTier: 'estop', stages: 1,
-    rootVariant: { description: 'Only exists as sudo estop: halts the warning crawl at its Proceed button. The questions still play.' },
+    rootVariant: { description: 'Only exists as sudo estop: from the warning crawl or any of the questions, straight into the site.' },
     name: { en: 'Survived the crawl', ja: 'クロールを生き延びた' },
     trigger: { kind: 'click', text: 'Press Proceed (or OK) at the end of the warning crawl.' },
     hints: [

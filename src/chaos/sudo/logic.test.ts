@@ -85,14 +85,12 @@ describe('the quiet built-ins', () => {
     for (const c of fake) expect(at(`${c} something`), c).toEqual({ k: 'egg', egg: c })
     expect(new Set(Object.values(usage.fake).map((l) => l.en)).size).toBe(fake.length)
   })
-  it('are named nowhere the visitor is told things: the welcome, help, the manual, the eggs and the file list', () => {
-    const told = [...text.welcome, ...usage.help, ...Object.values(text.eggs), ...Object.values(usage.fake), ...text.bugs, text.man.nameLine, text.man.title, text.teach]
+  it('are listed by help, which the owner chose to keep, and nowhere else', () => {
+    expect(text.help[1].en).toContain('Built in: help, whoami, ls, history, clear, exit, man sudo.')
+    const told = [...Object.values(text.eggs), ...Object.values(usage.fake), ...text.bugs, text.man.nameLine, text.man.title, text.teach]
     for (const l of told) expect(l.en, l.en).not.toMatch(/\b(whoami|ls|history|pwd|uname|man sudo)\b|\b(type|try) (help|exit|clear)\b/i)
-    for (const l of usage.help) expect(l.en).not.toMatch(/\b(help|exit|clear)\b/i)
     const manual = manPage({ lang: 'en', secrets, bug: text.bugs[0].en, found: () => true, unlocked: () => true, text: { title: text.man.title, nameLine: text.man.nameLine, youNo: text.man.youNo, youYes: text.man.youYes, estopLocked: text.man.estopLocked, describe: (e) => e.name.en } }).join('\n')
     expect(manual).not.toMatch(/\b(whoami|ls|history|help|exit|clear)\b/)
-    expect(usage.help[0].en).toBe('The robot says: you already know how to do this.')
-    expect(usage.help.length).toBeGreaterThanOrEqual(5)
   })
 })
 
@@ -272,7 +270,7 @@ describe('the words of the console', () => {
     for (const l of flat([text, usage])) { expect(l.en.trim().length).toBeGreaterThan(0); expect(l.ja.trim().length, l.en).toBeGreaterThan(0); expect(l.en + l.ja).not.toContain(EM_DASH) }
   })
   it('uses the exact lines asked for', () => {
-    expect(text.welcome[0].en).toBe('Permissions console. Proceed if you are brave.')
+    expect(text.welcome[0].en).toBe('Permissions console. Type help if you are brave.')
     expect(text.refusals[0].en).toBe('victim is not in the sudoers file. This incident will be reported.')
     expect(text.asides[0].en).toBe('(It will not be. Probably.)')
     expect(text.exit[0].en).toBe('Logging out. The robot will miss you.')
@@ -282,7 +280,7 @@ describe('the words of the console', () => {
     expect(text.wipe.panic.en).toBe('Panic. I will start putting it back.')
   })
   it('nothing shown before a word is found gives that word away', () => {
-    const quiet = [usage.help, usage.warn.gentle, usage.warn.firm, usage.warn.limit, usage.refusals, usage.more, usage.notEnough, usage.abort, [usage.closed, usage.interrupted, usage.sigh, usage.sighRobot, usage.kill.nothing, usage.kill.usage, usage.kill.noProcess], Object.values(usage.fake), usage.files.map((f) => f.text)]
+    const quiet = [text.help, usage.warn.gentle, usage.warn.firm, usage.warn.limit, usage.refusals, usage.more, usage.notEnough, usage.abort, [usage.closed, usage.interrupted, usage.sigh, usage.sighRobot, usage.kill.nothing, usage.kill.usage, usage.kill.noProcess], Object.values(usage.fake), usage.files.map((f) => f.text)]
     const pools = [...quiet, text.welcome, text.errors, text.warm, text.refusals, text.asides, text.bugs, text.exit, text.repeat, text.tease, Object.values(text.eggs), Object.entries(text.msg).filter(([k]) => k !== 'moonLocked' && k !== 'stuffed').map(([, v]) => v), [text.man.estopLocked, text.man.nameLine]]
     // "coffee", "cat" and the rest: as words of their own (idris.portfolio and Idris's own name are the site, not the secret)
     for (const l of pools.flatMap((p) => p as L[])) {

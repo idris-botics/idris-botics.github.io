@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { COOKIE_NAME, PROGRESS_KEY, SCHEMA, foundEntry, foundIds, mergeFound, migrate, recordAchievement, reloadProgress, resetProgress, subscribeProgress, forgetPace, hydrateProgress, onAchievementEarned, progressWritesDone, savedPace, storePace } from './achievementsStore'
+import { COOKIE_NAME, PROGRESS_KEY, SCHEMA, foundEntry, foundIds, mergeFound, migrate, recordAchievement, reloadProgress, resetProgress, subscribeProgress, earnedHere, forgetPace, hydrateProgress, onAchievementEarned, progressWritesDone, savedPace, storePace } from './achievementsStore'
 import { ACH_TOTAL, SECRETS } from './secretsRegistry'
 
 const mem = () => {
@@ -239,5 +239,40 @@ describe('the usage ledger travels with the progress record', () => {
     recordAchievement('moon'); mergeFound(['roll'])
     off()
     expect(got).toEqual(['moon'])
+  })
+})
+
+describe('what a save code brings in', () => {
+  it('counts as found, but not as earned here until it is done here', () => {
+    recordAchievement('moon')
+    expect(mergeFound(['moon', 'roll'])).toBe(1)
+    expect(foundIds().sort()).toEqual(['moon', 'roll'])
+    expect(earnedHere('moon'), 'already earned: a code does not take that away').toBe(true)
+    expect(earnedHere('roll')).toBe(false)
+    const got: string[] = []
+    const off = onAchievementEarned((id) => got.push(id))
+    let told = 0
+    const quiet = subscribeProgress(() => { told++ })
+    expect(recordAchievement('roll', 2), 'not newly found').toBe(false)
+    off(); quiet()
+    expect(earnedHere('roll')).toBe(true)
+    expect(foundEntry('roll')).toMatchObject({ help: 2 })
+    expect([got, told]).toEqual([['roll'], 1])
+    expect(recordAchievement('roll')).toBe(false)
+    expect(told).toBe(1)
+  })
+  it('keeps the mark after a reload, and when only the cookie is left', () => {
+    mergeFound(['cat'])
+    recordAchievement('moon')
+    reloadProgress()
+    expect([earnedHere('cat'), earnedHere('moon')]).toEqual([false, true])
+    g.localStorage = mem()
+    reloadProgress()
+    expect(foundIds().sort()).toEqual(['cat', 'moon'])
+    expect([earnedHere('cat'), earnedHere('moon')]).toEqual([false, true])
+  })
+  it('is not turned into an earned one by a stored value that says something else', () => {
+    expect(migrate({ schema: 1, updated: 1, found: { cat: { found: true, at: 1, help: 0, via: 'code' } } })!.found.cat.via).toBe('code')
+    expect(migrate({ schema: 1, updated: 1, found: { cat: { found: true, at: 1, help: 0, via: 'nonsense' } } })!.found.cat).not.toHaveProperty('via')
   })
 })

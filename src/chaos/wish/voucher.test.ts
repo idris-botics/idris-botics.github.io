@@ -3,7 +3,7 @@ import { links } from '../../content'
 import { markHelped } from '../hintsStore'
 import { SECRETS, nextToHint, secretsFor, totalFor } from '../secretsRegistry'
 import { WISH_TEXT } from './text'
-import { WISH_KEY, addMonths, claimBody, claimLink, claimSubject, dayOf, expired, forgetWish, isSample, issueWish, loadWish, markWishSeen, qualifies, sampleVoucher, subscribeWish, wishNeeds, wishPending } from './voucher'
+import { WISH_KEY, addMonths, claimBody, claimLink, claimSubject, dayOf, expired, forgetWish, gmailLink, isSample, issueWish, loadWish, markWishSeen, qualifies, sampleVoucher, subscribeWish, wishNeeds, wishPending } from './voucher'
 
 const mem = () => {
   const m = new Map<string, string>()
@@ -154,7 +154,7 @@ describe('the words and the claim email', () => {
     expect(WISH_TEXT.tease.en).toBe('??? a prize for the thorough.')
     expect(WISH_TEXT.clean.en).toBe('Solved clean')
     expect(WISH_TEXT.helped.en).toBe('Solved with help')
-    expect(WISH_TEXT.limits.en).toMatch(/under an hour.*One per person.*first 10 people/)
+    expect(Object.keys(WISH_TEXT), 'no line of limits beside the fine print: the owner had it removed').not.toContain('limits')
   })
   it('opens an email to the owner with the code and the date filled in, and asks the question', () => {
     const v = issueWish(needed(true), true, NOW, 'salt')!
@@ -179,5 +179,37 @@ describe('the words and the claim email', () => {
       expect(t.ja.trim().length, k).toBeGreaterThan(0)
       expect(t.en + t.ja, k).not.toContain(String.fromCharCode(0x2014))
     }
+  })
+})
+
+describe('with no mail app', () => {
+  it('opens the same email, already written, in Gmail', () => {
+    const v = issueWish(needed(true), true, NOW, 'gmail')!
+    const u = new URL(gmailLink(v, links.email, 'en'))
+    expect(u.origin + u.pathname).toBe('https://mail.google.com/mail/')
+    expect([u.searchParams.get('view'), u.searchParams.get('to'), u.searchParams.get('su'), u.searchParams.get('body')]).toEqual(['cm', links.email, claimSubject(v, 'en'), claimBody(v, 'en')])
+  })
+  it('keeps a test voucher marked as one there too', () => {
+    expect(new URL(gmailLink(sampleVoucher(NOW), links.email, 'en')).searchParams.get('su')).toMatch(/^\[TEST\] /)
+  })
+})
+
+describe('save codes', () => {
+  it('a code holding everything earns no voucher; the last one done here does, once all the rest were done here too', async () => {
+    const { mergeFound, recordAchievement, reloadProgress, resetProgress } = await import('../achievementsStore')
+    ;(globalThis as unknown as { sessionStorage: unknown }).sessionStorage = mem()
+    ;(globalThis as unknown as { document: unknown }).document = { cookie: '' }
+    reloadProgress(); resetProgress()
+    mergeFound(all(true))
+    expect(issueWish(all(true), true, NOW)).toBeNull()
+    expect(loadWish()).toBeNull()
+    const need = needed(true)
+    for (const id of need.slice(0, -1)) recordAchievement(id)
+    expect(issueWish(all(true), true, NOW), 'one still only restored').toBeNull()
+    recordAchievement(need.at(-1)!)
+    const v = issueWish(all(true), true, NOW)!
+    expect(v.code).toMatch(/^WISH-/)
+    expect(v.legend, 'the legendary line was only restored').toBe(false)
+    resetProgress()
   })
 })

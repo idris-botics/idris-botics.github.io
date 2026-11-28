@@ -12,3 +12,12 @@ export function onCrawlSurvived(f: () => void): () => void {
   if (pending) { pending = false; f() }
   return () => { subs.delete(f) }
 }
+
+// And the other way: "sudo estop" in the console asks the warning screens to let the visitor straight in. A module, not a window event:
+// an event would let anyone skip the warnings by typing one line into the browser's tools.
+const stops = new Set<() => void>()
+export const engageEstop = () => stops.forEach((f) => f())
+export function onEstop(f: () => void): () => void {
+  stops.add(f)
+  return () => { stops.delete(f) }
+}

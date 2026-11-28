@@ -66,7 +66,7 @@ await section('warning-screens', async () => {
   await type(p, 'sudo estop'); await wait(p, 700)
   await p.evaluate(() => dispatchEvent(new CustomEvent('portfolio:estop')))
   await wait(p, 500)
-  check((await count(p, '.sudo-win, .crawl[data-halted]')) === 0, 'sudo estop does nothing, typed or sent from the browser tools')
+  check((await count(p, '.sudo-win')) === 0 && (await count(p, '.gate .crawl')) === 1, 'sudo estop does nothing, typed or sent from the browser tools')
   await p.evaluate(() => document.querySelector('.crawl-inner').dispatchEvent(new Event('animationend', { bubbles: true })))
   await p.getByRole('button', { name: 'OK', exact: true }).click()
   for (let i = 0; i < 12 && (await count(p, '.gate')); i++) {

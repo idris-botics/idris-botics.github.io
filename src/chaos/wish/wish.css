@@ -35,6 +35,8 @@
 .wish .wish-actions .btn { flex: 1 1 200px; display: flex; box-sizing: border-box; justify-content: center; align-items: center; gap: 8px; min-height: 48px; font-size: 16px; font-weight: 700; }
 .wish .btn.wish-claim { color: #1b1a2e; }
 .wish .btn.wish-save { background: #fff8ea; color: #26221f; border-color: #fff8ea; }
+.wish-other { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 12px; }
+.wish-other span { font: 500 14px var(--font-body, sans-serif); color: #fff8ea; }
 .wish-copy { flex: none; align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; background: none; border: 0; color: #fff8ea; font: 600 14px var(--font-body, sans-serif); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .wish-card .wish-small { flex: none; font-size: 14px; line-height: 1.45; color: #fff8ea; }
 .wish-card .wish-copied:empty { margin: 0; }
@@ -71,6 +73,7 @@
   .wish-robot svg { width: 40px; height: auto; }
   .wish-actions { margin-top: 8px; }
   .wish .wish-actions .btn { flex-basis: 0; min-height: 44px; }
+  .wish-other span { display: none; }
 }
 
 /* the site switches animations off for reduced motion; a plain fade stays, so the voucher does not blink in and out */

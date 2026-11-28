@@ -7,7 +7,9 @@ export type Tone = 'user' | 'path' | 'sudo' | 'cmd' | 'ok' | 'bad' | 'flag' | 'a
 export type Piece = { t: string; c?: Tone }
 export type Verdict = 'ok' | 'bad'
 /** What an output line is, where its colours depend on it. */
-export type Paint = 'ls' | 'history' | 'notfound'
+export type Paint = 'ls' | 'history' | 'notfound' | 'help'
+/** The commands the help text names (and the keys it speaks of). */
+const IN_HELP = /\b(?:man sudo|help|whoami|ls|history|clear|exit|sudo|Tab)\b|!!/g
 
 /** `victim@idris.portfolio:~$`, the way a shell colours it. */
 export function paintPrompt(prompt: string): Piece[] {
@@ -60,6 +62,7 @@ function marked(text: string, re: RegExp, tone: Tone): Piece[] {
 export function paintOutput(text: string, kind: string, paint?: Paint): Piece[] {
   // `ls --color`: what can be run stands out from the plain files
   if (paint === 'ls') return text.split(/(\s+)/).filter(Boolean).map((t): Piece => (/^\s+$/.test(t) || t.includes('.') ? { t } : { t, c: 'exe' }))
+  if (paint === 'help') return marked(text, IN_HELP, 'exe')
   if (paint === 'history') {
     return text.split('\n').flatMap((row, i): Piece[] => {
       const m = /^(\s*\d+)(\s+)(.*)$/.exec(row)

@@ -4,6 +4,7 @@ import { isMuted, onMuteChange, setMuted } from './sfx'
 import { Countdown } from './Countdown'
 import { escapeNow } from './escapeClock'
 import { unloadWhenGone } from './unload'
+import { isAway, onPresence } from './presence'
 
 type Props = {
   /** File name without extension, in public/media/vid (an MP4 is always there, a WebM sometimes). */
@@ -45,13 +46,14 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
   useEffect(() => {
     const el = v.current
     el?.play().catch(() => setNeedTap(true))
-    const vis = () => { if (document.hidden) el?.pause(); else if (el?.paused) el.play().catch(() => undefined) }
+    // away from the window (not only a hidden tab), it waits
+    const here = onPresence((gone) => { if (gone) el?.pause(); else if (el?.paused) el.play().catch(() => undefined) })
+    if (isAway()) el?.pause()
     const off = onMuteChange(() => setMutedState(isMuted()))
-    document.addEventListener('visibilitychange', vis)
     // Escape does nothing while a clip is up, and the page behind it does not get the key either: the X is the only way out
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation() } }
     addEventListener('keydown', key, true)
-    return () => { off(); document.removeEventListener('visibilitychange', vis); removeEventListener('keydown', key, true); el?.pause(); if (el) unloadWhenGone(el) }
+    return () => { off(); here(); removeEventListener('keydown', key, true); el?.pause(); if (el) unloadWhenGone(el) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -76,7 +78,7 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
           ref={v} className="clip-video" loop muted={muted} playsInline preload="auto" aria-label={label}
           poster={`${base}media/img/${name}-poster.webp`}
           onPlay={() => setNeedTap(false)}
-          onPause={(e) => { if (!document.hidden) e.currentTarget.play().catch(() => setNeedTap(true)) }}
+          onPause={(e) => { if (!document.hidden && !isAway()) e.currentTarget.play().catch(() => setNeedTap(true)) }}
           onClick={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} disablePictureInPicture
           onTimeUpdate={(e) => { reached.current = Math.max(reached.current, e.currentTarget.currentTime) }}
         >

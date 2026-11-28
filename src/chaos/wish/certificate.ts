@@ -110,7 +110,7 @@ export function drawCertificate(c: Ctx, v: Voucher, email: string, lang: Lang, n
   say(c, T.witness[lang], CERT_W - 305, 1010, `600 26px ${MONO}`, '#57504a')
 
   say(c, T.claimLine[lang].replace('{email}', email), mid, 1060, `700 36px ${BODY}`)
-  paragraph(c, `${T.fine[lang]} ${T.limits[lang]}`, mid, 1115, 1500, 36, `500 25px ${BODY}`, '#57504a')
+  paragraph(c, T.fine[lang], mid, 1122, 1500, 36, `500 25px ${BODY}`, '#57504a')
 
   // a sample or a run-out voucher says so across the whole sheet, so a saved copy can never pass for a good one
   const across = isSample(v) ? T.sample[lang] : expired(v, now) ? T.expired[lang] : ''
@@ -125,7 +125,7 @@ export function drawCertificate(c: Ctx, v: Voucher, email: string, lang: Lang, n
 
 /** The picture as a PNG file. */
 export async function certificatePng(v: Voucher, email: string, lang: Lang): Promise<Blob> {
-  const words = [T.from, T.kicker, T.text, T.code, T.issued, T.expires, T.clean, T.helped, T.witness, T.claimLine, T.fine, T.limits, T.sample, T.expired].map((l) => l[lang]).join(' ') + v.code + email
+  const words = [T.from, T.kicker, T.text, T.code, T.issued, T.expires, T.clean, T.helped, T.witness, T.claimLine, T.fine, T.sample, T.expired].map((l) => l[lang]).join(' ') + v.code + email
   // a font is only on the canvas once it has been fetched for these very letters
   await Promise.all([`700 60px ${HEAD}`, `600 40px ${BODY}`, `700 40px ${BODY}`, `600 40px ${MONO}`, `700 40px ${MONO}`].map((f) => document.fonts?.load(f, words).catch(() => [])))
   const canvas = document.createElement('canvas')

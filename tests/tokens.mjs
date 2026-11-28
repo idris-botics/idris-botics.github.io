@@ -311,11 +311,10 @@ await section('day', async () => {
 await section('quiet', async () => {
   const { ctx, p } = await chaosPage()
   await openConsole(p)
-  const named = /\b(whoami|history|man sudo|pwd|uname)\b|\b(type|try) (help|exit|clear)\b|\bBuilt in\b/i
-  check(!named.test(await screen(p)), 'the first-open message names no command')
-  await enter(p, 'help'); await wait(p, 1200)
-  let t = (await screen(p)).split('help').pop()
-  check(/The robot says: /.test(t) && !/\b(whoami|ls|history|clear|exit|man)\b/.test(t), 'help is one in-character line that names nothing')
+  await enter(p, 'help'); await wait(p, 1500)
+  let t = await screen(p)
+  check(/Built in: help, whoami, ls, history, clear, exit, man sudo\./.test(t), 'help lists the commands')
+  check((await p.locator('.sudo-scroll .sl-man .sh-exe').allInnerTexts()).join(' ').includes('help whoami ls history clear exit man sudo'), 'with the command names coloured')
   await enter(p, 'clear'); await enter(p, 'ls'); await wait(p, 700)
   t = await screen(p)
   check(/notes\.txt/.test(t) && !/\b(coffee|omae|cookie|roll|moon)\b/.test(t), 'ls lists a few harmless files and nothing not found')
@@ -537,6 +536,51 @@ await section('paused', async () => {
   await wait(m.p, 2200)
   check((await m.p.locator('.wait-note').count()) === 0 || (await m.p.locator('.wait-note').innerText()) !== w1, 'and carries on afterwards')
   await m.ctx.close()
+})
+
+await section('away', async () => {
+  // switching to another window: the tab is not hidden, but nobody is watching
+  const leave = (p) => p.evaluate(() => dispatchEvent(new Event('blur')))
+  const back = (p) => p.evaluate(() => dispatchEvent(new Event('focus')))
+  const count = (p, sel) => p.locator(sel).evaluate((e) => (e.textContent.match(/\d+/g) ?? []).reduce((n, x) => n * 60 + Number(x), 0))
+  const time = (p, sel) => p.locator(sel).evaluate((v) => v.currentTime)
+  for (const [what, video, clock] of [['rick', '.rick-video', '.rick .vid-count .vc-clock'], ['cat', '.clip-video', '.clip .vid-count .vc-clock']]) {
+    const { ctx, p } = await chaosPage()
+    await start(p, what)
+    await seen(p, clock, 9000)
+    await wait(p, 1500)
+    await leave(p)
+    await wait(p, 300)
+    const [t0, c0] = [await time(p, video), await count(p, clock)]
+    await wait(p, 3000)
+    const [t1, c1] = [await time(p, video), await count(p, clock)]
+    check(Math.abs(t1 - t0) < 0.2 && (await p.locator(video).evaluate((v) => v.paused)), `${what}: in another window the video waits (${t0.toFixed(1)} then ${t1.toFixed(1)})`)
+    check(c0 === c1, `${what}: and so does the countdown (${c0} then ${c1})`)
+    await back(p)
+    await wait(p, 2200)
+    check((await time(p, video)) > t1 + 1 && (await count(p, clock)) < c1, `${what}: back again, both carry on from there`)
+    await ctx.close()
+  }
+})
+
+await section('mute', async () => {
+  const apart = (p) => p.evaluate(() => {
+    const a = document.querySelector('.clip-mute').getBoundingClientRect(), c = document.querySelector('.clip .vid-count').getBoundingClientRect()
+    return !(a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom)
+  })
+  const reach = (p) => p.locator('.clip-mute').evaluate((e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)) })
+  const { ctx, p } = await chaosPage()
+  await start(p, 'cat'); await seen(p, '.clip .vid-count', 9000); await wait(p, 900)
+  check((await apart(p)) && (await reach(p)), 'cat on a computer: the countdown and the mute button are apart')
+  await openConsole(p)
+  check(await apart(p), 'also while it says PAUSED')
+  await ctx.close()
+  const ph = await newPage({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } })
+  await enterChaos(ph.p); await wait(ph.p, 900)
+  await sayWord(ph.p, 'cat'); await seen(ph.p, '.clip .vid-count', 12000); await wait(ph.p, 900)
+  check((await apart(ph.p)) && (await reach(ph.p)), 'cat on a phone: apart there too')
+  await shot(ph.p, 'cat-phone')
+  await ph.ctx.close()
 })
 
 await section('killer', async () => {

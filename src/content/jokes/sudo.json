@@ -3,14 +3,19 @@
   "jaReview": "needs-native-review",
   "narrator": "robot",
   "welcome": [
-    { "en": "Permissions console. Proceed if you are brave.", "ja": "権限コンソール。勇気があればどうぞ。" },
+    { "en": "Permissions console. Type help if you are brave.", "ja": "権限コンソール。勇気があれば help と打ってください。" },
     { "en": "Welcome, victim. The terms and conditions are that there are none.", "ja": "ようこそ、victim。利用規約は、特にありません。" },
     { "en": "You found the back door. Please wipe your feet.", "ja": "裏口を見つけましたね。足を拭いてから入ってください。" },
-    { "en": "Almost a root shell. Think before you type anything expensive.", "ja": "ほぼ root シェルです。高くつくものは、よく考えてから打ってください。" },
+    { "en": "Almost a root shell. Type help before you type anything expensive.", "ja": "ほぼ root シェルです。高くつくものを打つ前に help をどうぞ。" },
     { "en": "Permissions desk. No queue. No supervision. No refunds.", "ja": "権限窓口です。行列なし。監督なし。返金なし。" },
     { "en": "Connected. The robot is pretending it did not see you come in.", "ja": "接続しました。ロボットは、あなたが入ってきたのを見なかったことにしています。" },
-    { "en": "A terminal at last. You look like somebody who reads instructions. There are none.", "ja": "ついにターミナルです。説明を読む人のようですね。説明はありません。" },
+    { "en": "A terminal at last. Somebody here reads instructions. Try help.", "ja": "ついにターミナルです。説明を読む人がいました。help をお試しください。" },
     { "en": "Session opened. Everything you type will be judged, gently.", "ja": "セッション開始。入力はすべて、やさしく採点されます。" }
+  ],
+  "help": [
+    { "en": "Words hide around this site. Run one here and the robot does it with full permission: bigger, louder, sillier.", "ja": "このサイトには言葉が隠れています。ここで実行すると、ロボットは全権限で、より大きく、うるさく、くだらなくやります。" },
+    { "en": "Built in: help, whoami, ls, history, clear, exit, man sudo. Typing sudo first is optional in here.", "ja": "組み込み：help、whoami、ls、history、clear、exit、man sudo。ここでは先頭の sudo は省略できます。" },
+    { "en": "Tab completes what you already know. Up arrow brings back your past. !! repeats your last decision.", "ja": "Tab は知っているものを補完します。上矢印で過去が戻ります。!! は直前の決断を繰り返します。" }
   ],
   "errors": [
     { "en": "I looked in every drawer. Not there.", "ja": "引き出しは全部見ました。ありません。" },
@@ -108,9 +113,8 @@
     "engaged": { "en": "E-STOP engaged. All warnings halted. I was not done.", "ja": "非常停止を作動。すべての警告を停止しました。まだ話の途中でした。" },
     "nudge": { "en": "That one needs permission. Try sudo.", "ja": "それには許可が必要です。sudo を試してください。" },
     "notStarted": { "en": "The crawl has not started. Press Proceed first, then stop it.", "ja": "クロールはまだ始まっていません。先に「進む」を押してから止めてください。" },
-    "over": { "en": "The crawl is over. The remaining warnings are load-bearing.", "ja": "クロールは終わりました。残りの警告は構造上、外せません。" },
+    "over": { "en": "Too late for that one. Back to the calm side you go.", "ja": "それはもう手遅れです。穏やかな側へお戻りください。" },
     "inChaos": { "en": "Nothing to stop. The crawl already ended. Everything loose now is loose on purpose.", "ja": "止めるものはありません。クロールは終了済みです。今動いているものは、わざと動いています。" },
-    "already": { "en": "Already stopped. Pressing a stopped E-STOP harder is not a thing.", "ja": "停止済みです。止まった非常停止ボタンを強く押しても、何も起きません。" },
     "crawlHint": { "en": "Seen this before? Type sudo estop.", "ja": "見たことがありますか？ sudo estop と打ってください。" }
   },
   "reveal": {
@@ -157,7 +161,7 @@
     "cat": { "en": "summon the animal the internet runs on", "ja": "インターネットの動力源を呼び出す" },
     "idris": { "en": "page the supreme one", "ja": "至高の存在を呼び出す" },
     "cookie": { "en": "offer the pet robot more cookies than is wise", "ja": "ペットロボットに、多すぎるクッキーを出す" },
-    "estop": { "en": "stop the warning crawl at Proceed (needs sudo)", "ja": "警告クロールを「進む」で止める（sudo が必要）" },
+    "estop": { "en": "skip every warning and go straight in (needs sudo)", "ja": "警告をすべて飛ばして中に入る（sudo が必要）" },
     "estopLocked": { "en": "locked: \"Earn it. Hint: sit through something.\"", "ja": "ロック中：「自分で手に入れること。ヒント：何かを最後まで耐える。」" },
     "title": { "en": "SUDO(1)                 Chaos Programmer's Manual", "ja": "SUDO(1)    カオス・プログラマーズ・マニュアル" },
     "nameLine": { "en": "sudo - execute a command as the person who built this", "ja": "sudo - これを作った人としてコマンドを実行する" },

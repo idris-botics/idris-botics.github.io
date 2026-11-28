@@ -23,7 +23,8 @@ const IDB_TIMEOUT = 1500
 const LEGACY_LOCAL = 'achievements' // schema 0: a bare list of ids
 const LEGACY_SESSION = 'achievements-state' // schema 0: { v, list, keep }
 
-export type Entry = { found: true; at: number; help: number }
+/** `via: 'code'` is one brought in by a save code and not yet done in this browser. It counts like any other, except towards the wish voucher. */
+export type Entry = { found: true; at: number; help: number; via?: 'code' }
 export type Found = Record<string, Entry>
 /** `pace` is the sudo console's usage ledger (tokens/ledger.ts), under a neutral name. It travels with the record and survives a reset. */
 export type Saved = { schema: number; updated: number; found: Found; pace?: Pace }
@@ -59,7 +60,7 @@ function sanitize(raw: unknown): Saved | null {
   for (const [id, e] of Object.entries(raw.found)) {
     if (!known(id)) continue // an id that no longer exists
     const o = isObj(e) ? e : {}
-    found[id] = { found: true, at: num(o.at, 0), help: Math.min(3, Math.max(0, Math.round(num(o.help, 0)))) }
+    found[id] = { found: true, at: num(o.at, 0), help: Math.min(3, Math.max(0, Math.round(num(o.help, 0)))), ...(o.via === 'code' ? { via: 'code' as const } : {}) }
   }
   const pace = readPace(raw.pace)
   return { schema: SCHEMA, updated: num(raw.updated, 0), found, ...(pace ? { pace } : {}) }
@@ -90,6 +91,8 @@ const nextAt = () => Math.max(Date.now(), ...Object.values(state.found).map((e) 
 export const foundIds = (): string[] =>
   Object.entries(state.found).sort((a, b) => a[1].at - b[1].at || a[0].localeCompare(b[0])).map(([id]) => id)
 export const foundEntry = (id: string): Entry | undefined => state.found[id]
+/** Found by doing it here, not only carried in by a save code. */
+export const earnedHere = (id: string): boolean => !!state.found[id] && state.found[id].via !== 'code'
 export const savedPace = (): Pace | undefined => state.pace
 /**
  * The ledger changed: written to the same places as the rest, once they have been read (see progressReady). The record keeps its time,
@@ -199,7 +202,8 @@ export const progressWritesDone = (): Promise<void> => idbQueue
 function persist(idb = true) {
   const snapshot = { ...state, found: { ...state.found } }
   writeLocal(snapshot)
-  writeCookie([...Object.keys(snapshot.found), ...(snapshot.pace ? [cookiePace(snapshot.pace)] : [])])
+  const restored = Object.entries(snapshot.found).filter(([, e]) => e.via === 'code').map(([id]) => `!${id}`)
+  writeCookie([...Object.keys(snapshot.found), ...restored, ...(snapshot.pace ? [cookiePace(snapshot.pace)] : [])])
   if (idb) queueIdb(snapshot)
 }
 
@@ -215,7 +219,14 @@ function requestPersistence() {
 
 const union = (a: Found, b: Found): Found => {
   const out: Found = { ...a }
-  for (const [id, e] of Object.entries(b)) out[id] = out[id] ? { found: true, help: Math.max(out[id].help, e.help), at: out[id].at && e.at ? Math.min(out[id].at, e.at) : out[id].at || e.at } : e
+  for (const [id, e] of Object.entries(b)) {
+    const o = out[id]
+    if (!o) { out[id] = e; continue }
+    out[id] = {
+      found: true, help: Math.max(o.help, e.help), at: o.at && e.at ? Math.min(o.at, e.at) : o.at || e.at,
+      ...(o.via === 'code' && e.via === 'code' ? { via: 'code' as const } : {}), // done here in either copy is done here
+    }
+  }
   return out
 }
 
@@ -225,7 +236,8 @@ function load() {
   fromCookie = false
   if (!rec) {
     const ids = readCookie(), pace = readCookiePace()
-    if (ids?.length || pace) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries((ids ?? []).map((id) => [id, { found: true as const, at: 0, help: 0 }])), ...(pace ? { pace } : {}) }; fromCookie = true }
+    const restored = new Set(cookieParts()?.filter((x) => x.startsWith('!')).map((x) => x.slice(1)))
+    if (ids?.length || pace) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries((ids ?? []).map((id) => [id, { found: true as const, at: 0, help: 0, ...(restored.has(id) ? { via: 'code' as const } : {}) }])), ...(pace ? { pace } : {}) }; fromCookie = true }
   }
   let changed = false
   // older builds: a list in localStorage, or the visit hand-over in sessionStorage. They are folded in, then removed.
@@ -275,7 +287,18 @@ export function reloadProgress() { load() }
 
 /** An achievement was just found. `help` is the hint tier used for it (0 none, 3 the answer). Returns false if it was unknown or already found. */
 export function recordAchievement(id: string, help = 0): boolean {
-  if (!known(id) || state.found[id]) return false
+  if (!known(id)) return false
+  const had = state.found[id]
+  if (had) {
+    if (had.via !== 'code') return false
+    // carried in by a save code, and now done here: from now on it counts as earned in this browser. It is not newly found
+    state = { ...state, updated: bump(), found: { ...state.found, [id]: { found: true, at: had.at, help: Math.max(had.help, Math.min(3, Math.max(0, Math.round(help)))) } } }
+    fromCookie = false
+    persist()
+    notify()
+    earned.forEach((f) => f(id))
+    return false
+  }
   state = { ...state, updated: bump(), found: { ...state.found, [id]: { found: true, at: nextAt(), help: Math.min(3, Math.max(0, Math.round(help))) } } }
   fromCookie = false
   persist()
@@ -290,7 +313,7 @@ export function mergeFound(ids: readonly string[]): number {
   const t = nextAt()
   const add = ids.filter((id) => known(id) && !state.found[id])
   if (!add.length) return 0
-  state = { ...state, updated: bump(), found: { ...state.found, ...Object.fromEntries(add.map((id, i) => [id, { found: true as const, at: t + i, help: 0 }])) } }
+  state = { ...state, updated: bump(), found: { ...state.found, ...Object.fromEntries(add.map((id, i) => [id, { found: true as const, at: t + i, help: 0, via: 'code' as const }])) } }
   fromCookie = false
   persist()
   requestPersistence()

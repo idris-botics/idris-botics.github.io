@@ -19,7 +19,9 @@ const T = {
   nothingNew: { en: 'Nothing new: you already have all of those.', ja: '新しいものはありません。すべて取得済みです。' },
 } satisfies Record<string, L>
 
-const restored = (n: number, lang: Lang) => (lang === 'en' ? `Restored ${n} ${n === 1 ? 'achievement' : 'achievements'}.` : `実績を${n}個復元しました。`)
+const restored = (n: number, lang: Lang) => (lang === 'en'
+  ? `Restored ${n} ${n === 1 ? 'achievement' : 'achievements'}. They count in your total. A few things only count when done in this browser.`
+  : `実績を${n}個復元しました。合計には数えられますが、一部はこのブラウザで達成した場合だけが対象です。`)
 const skipped = (n: number, lang: Lang) => (lang === 'en' ? ` ${n} from a newer version ${n === 1 ? 'was' : 'were'} skipped.` : ` 新しい版の${n}個は読み飛ばしました。`)
 
 /**

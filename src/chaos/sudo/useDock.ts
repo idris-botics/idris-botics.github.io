@@ -4,7 +4,7 @@ import { GAGS, dockFor, runningGags } from '../gags'
 import { chooseDock, type Box, type Spot } from './dock'
 
 /** Never covered: the ways out, the countdown, and Restore order. */
-const KEEP_CLEAR = '.rick-x, .cena-x, .clip-x, .clip-tap, .vid-count, .wipe-cancel, .pile-x, .site-header .chaos-btn'
+const KEEP_CLEAR = '.rick-x, .cena-x, .clip-x, .clip-tap, .clip-mute, .vid-count, .wipe-cancel, .pile-x, .site-header .chaos-btn'
 
 const boxes = (selector: string): Box[] =>
   [...document.querySelectorAll(selector)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0)

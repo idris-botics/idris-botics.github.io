@@ -35,6 +35,13 @@ describe('terminal colours', () => {
     expect(tones(paintOutput('  coffee(1), cat(1)', 'indent'))).toEqual(['exe:coffee', 'exe:cat'])
     for (const [line, kind] of [['victim, 2 of 8 secrets found', 'man'], ['SIGKILL delivered to rick.mp4.', 'out'], ['SYNOPSIS', 'head']] as const) expect(text(paintOutput(line, kind)), line).toBe(line)
   })
+  it('colours the commands the help text names, in either language', () => {
+    const en = 'Built in: help, whoami, ls, history, clear, exit, man sudo. Typing sudo first is optional in here.'
+    expect(tones(paintOutput(en, 'man', 'help'))).toEqual(['exe:help', 'exe:whoami', 'exe:ls', 'exe:history', 'exe:clear', 'exe:exit', 'exe:man sudo', 'exe:sudo'])
+    expect(text(paintOutput(en, 'man', 'help'))).toBe(en)
+    expect(tones(paintOutput('組み込み：help、whoami、ls。', 'man', 'help'))).toEqual(['exe:help', 'exe:whoami', 'exe:ls'])
+    expect(tones(paintOutput('Tab completes what you already know. !! repeats.', 'man', 'help'))).toEqual(['exe:Tab', 'exe:!!'])
+  })
   it('keeps its colours while a line types itself out', () => {
     const p = paintOutput('coffee: done (exit 0)', 'out')
     expect(cut(p, 4)).toEqual([{ t: 'coff', c: 'cmd' }])

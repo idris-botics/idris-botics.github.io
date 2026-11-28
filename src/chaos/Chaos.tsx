@@ -19,7 +19,7 @@ import { hitStop } from './juice'
 import { tidyThen } from '../lib/tidy'
 import Ending from './Ending'
 import { hintTier, isHelped } from './hintsStore'
-import { foundIds, recordAchievement, resetProgress, subscribeProgress } from './achievementsStore'
+import { earnedHere, foundIds, recordAchievement, resetProgress, subscribeProgress } from './achievementsStore'
 import { X, Lock } from 'lucide-react'
 import { angerBeep, fall, impact, isMuted, onMuteChange, setVoiceMood, sfx, startConstruction, talk } from './sfx'
 import { resumeCaffeine, useCaffeine } from './caffeine'
@@ -43,6 +43,7 @@ import sudoText from '../content/jokes/sudo.json'
 import Wipe from './Wipe'
 import { onAward } from './awardChannel'
 import { unloadWhenGone } from './unload'
+import { isAway, onPresence } from './presence'
 import { setDealer, useGag, type AbortWhy } from './gags'
 import { escapeInterval, escapeNow, escapeTimeout } from './escapeClock'
 import { ownerTools, sudoOn } from '../lab'
@@ -187,10 +188,10 @@ export default function Chaos() {
   useEffect(() => { remixRef.current = remix }, [remix])
   const remixMap = useRef(makeRemixMap())
   useEffect(() => setDealer((w) => (remixRef.current && w in remixMap.current ? remixMap.current[w as RemixWord] : w)), [])
-  const awarded = useRef(new Set<string>(ach))
+  const awarded = useRef(new Set<string>(ach.filter(earnedHere))) // one carried in by a save code can still be done here
   // progress changed from outside this component (read back from IndexedDB, restored from a save code, or a finished run reset it)
   useEffect(() => {
-    const sync = () => { const ids = foundIds(); awarded.current = new Set(ids); setAch(ids) }
+    const sync = () => { const ids = foundIds(); awarded.current = new Set(ids.filter(earnedHere)); setAch(ids) }
     sync()
     return subscribeProgress(sync)
   }, [])
@@ -1015,7 +1016,8 @@ export default function Chaos() {
       last = performance.now()
       el.dataset.broken = '1'
       sfx('crack')
-      const original = el.innerHTML
+      // the page's own text is set aside and put back as it was, never rebuilt from a copy: React goes on writing into those very nodes
+      const kept = [...el.childNodes]
       const words = text.split(/(\s+)/)
       el.textContent = ''
       for (const w of words) {
@@ -1029,7 +1031,9 @@ export default function Chaos() {
         sp.style.animationDelay = `${Math.random() * 0.35}s`
         el.append(sp)
       }
-      setTimeout(() => { el.innerHTML = original; delete el.dataset.broken }, 3200)
+      const shard = el.querySelector('.shard')
+      // if the page has written new text meanwhile (the language was switched), the pieces are gone already and the new text stays
+      setTimeout(() => { if (shard && shard.parentNode === el) el.replaceChildren(...kept); delete el.dataset.broken }, 3200)
     }
     document.addEventListener('click', c)
     return () => document.removeEventListener('click', c)
@@ -1557,10 +1561,11 @@ function LoopVideo({ className, name, label }: { className: string; name: string
     const apply = () => { v.muted = isMuted() }
     apply()
     void v.play().catch(() => setNeedTap(true))
-    const vis = () => { if (document.hidden) v.pause(); else if (v.paused && !needTap) void v.play().catch(() => undefined) }
-    document.addEventListener('visibilitychange', vis)
-    const off = onMuteChange(() => { apply(); if (v.paused) void v.play().catch(() => undefined) })
-    return () => { off(); document.removeEventListener('visibilitychange', vis); unloadWhenGone(v) }
+    // away from the window (not only a hidden tab), it waits
+    const here = onPresence((gone) => { if (gone) v.pause(); else if (v.paused && !needTap) void v.play().catch(() => undefined) })
+    if (isAway()) v.pause()
+    const off = onMuteChange(() => { apply(); if (v.paused && !isAway()) void v.play().catch(() => undefined) })
+    return () => { off(); here(); unloadWhenGone(v) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // switched off in config.ts (HOST_THIRD_PARTY_CLIPS): nothing is loaded, the pet robot's line stands in

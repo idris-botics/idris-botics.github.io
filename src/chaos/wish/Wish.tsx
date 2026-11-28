@@ -4,7 +4,7 @@ import Scout from '../../Scout'
 import { links } from '../../content'
 import { useStore } from '../../store'
 import { sfx } from '../sfx'
-import { claimBody, claimLink, claimSubject, expired, isSample, loadWish, markWishSeen, readableDay, sampleVoucher } from './voucher'
+import { claimBody, claimLink, claimSubject, expired, gmailLink, isSample, loadWish, markWishSeen, readableDay, sampleVoucher } from './voucher'
 import { WISH_TEXT as T, type Lang } from './text'
 import { certificateName, certificatePng, saveFile } from './certificate'
 import './wish.css'
@@ -100,12 +100,16 @@ export default function Wish({ lang }: { lang: Lang }) {
   const download = () => {
     certificatePng(voucher, email, lang).then((png) => { saveFile(png, certificateName(voucher)); setNote(T.saved[lang]) }, () => setNote(T.saveFailed[lang]))
   }
-  const copy = () => {
-    const text = `To: ${email}\nSubject: ${claimSubject(voucher, lang)}\n\n${claimBody(voucher, lang)}`
-    const failed = () => setNote(fill(T.copyFailed[lang]))
-    if (!navigator.clipboard) { failed(); return }
-    navigator.clipboard.writeText(text).then(() => setNote(fill(T.copied[lang])), failed)
+  const details = `To: ${email}\nSubject: ${claimSubject(voucher, lang)}\n\n${claimBody(voucher, lang)}`
+  const copyThen = (done: string, failed: string) => {
+    if (!navigator.clipboard) { setNote(fill(failed)); return }
+    navigator.clipboard.writeText(details).then(() => setNote(fill(done)), () => setNote(fill(failed)))
   }
+  const copy = () => copyThen(T.copied[lang], T.copyFailed[lang])
+  // The link still asks for the mail app. A page cannot tell whether one opened, so it always leaves the visitor something to do if not
+  const claimed = () => copyThen(T.nothingCopied[lang], T.nothingOpened[lang])
+  // a button, not a link: the site's visit counter records the address of links that are pressed, and this one holds the code
+  const gmail = () => { window.open(gmailLink(voucher, email, lang), '_blank', 'noopener,noreferrer') }
 
   return (
     // clicks stop here, so the page's click effects do not answer them
@@ -137,14 +141,20 @@ export default function Wish({ lang }: { lang: Lang }) {
               </div>
             </div>
             <p className="wish-to">{over ? T.expiredNote[lang] : fill(T.claimLine[lang])}</p>
-            <p className="wish-fine">{T.fine[lang]} {T.limits[lang]}</p>
+            <p className="wish-fine">{T.fine[lang]}</p>
           </div>
         </div>
         <div className="wish-actions">
-          {!over && <a className="btn primary wish-claim" href={claimLink(voucher, email, lang)}><Mail size={16} aria-hidden="true" /> {T.claim[lang]}</a>}
+          {!over && <a className="btn primary wish-claim" onClick={claimed} href={claimLink(voucher, email, lang)}><Mail size={16} aria-hidden="true" /> {T.claim[lang]}</a>}
           <button type="button" className="btn wish-save" onClick={download}><Download size={16} aria-hidden="true" /> {T.download[lang]}</button>
         </div>
-        {!over && <button type="button" className="wish-copy" onClick={copy}><Copy size={14} aria-hidden="true" /> {T.copy[lang]}</button>}
+        {!over && (
+          <div className="wish-other">
+            <span>{T.noApp[lang]}</span>
+            <button type="button" className="wish-copy wish-gmail" onClick={gmail}><Mail size={14} aria-hidden="true" /> {T.gmail[lang]}</button>
+            <button type="button" className="wish-copy wish-details" onClick={copy}><Copy size={14} aria-hidden="true" /> {T.copy[lang]}</button>
+          </div>
+        )}
         <p className="wish-small wish-copied" role="status">{note}</p>
       </div>
     </div>

@@ -2,8 +2,9 @@
 // for a small wish. It is issued once per browser and never again, whatever Remix does afterwards.
 //
 // This is an honour system and cannot be more than that: the site has no server, progress lives in the visitor's browser and this code is
-// public. The code on the voucher is only a label that tells two vouchers apart; the owner logs each claim by hand and applies the limits
-// (one per person, the first 10 people, 6 months). Nothing here is ever sent anywhere: a claim is an email the visitor sends themselves.
+// public. The code on the voucher is only a label that tells two vouchers apart; the owner logs each claim by hand. The certificate prints
+// the 6 months and that Idris may say no; at the owner's wish no other limit is printed. Nothing here is ever sent anywhere: a claim is an email the visitor sends themselves.
+import { foundEntry } from '../achievementsStore'
 import { isHelped } from '../hintsStore'
 import { secretsFor } from '../secretsRegistry'
 import { WISH_TEXT, type Lang } from './text'
@@ -73,8 +74,12 @@ export const subscribeWish = (f: () => void): (() => void) => { listeners.add(f)
 export const wishPending = (): boolean => { const v = loadWish(); return !!v && !v.seen }
 export const markWishSeen = () => { const v = loadWish(); if (v && !v.seen) store({ ...v, seen: true }) }
 
-/** Gives the voucher if everything needed has been found and this browser never had one. Returns it only when it is new. */
-export function issueWish(found: readonly string[], keyboard: boolean, now: Date = new Date(), salt: string = randomSalt()): Voucher | null {
+/**
+ * Gives the voucher if everything needed has been found and this browser never had one. Returns it only when it is new. What only a
+ * save code brought in does not count: anyone could write a code holding everything. Doing it here again makes it count.
+ */
+export function issueWish(all: readonly string[], keyboard: boolean, now: Date = new Date(), salt: string = randomSalt()): Voucher | null {
+  const found = all.filter((a) => foundEntry(a)?.via !== 'code')
   if (loadWish() || !qualifies(found, keyboard)) return null
   const issued = dayOf(now)
   const clean = !wishNeeds(keyboard).some((a) => isHelped(a))
@@ -109,5 +114,8 @@ export function claimBody(v: Voucher, lang: Lang): string {
     .replace('{expires}', v.expires)
     .replace('{solved}', (v.clean ? WISH_TEXT.clean : WISH_TEXT.helped)[lang])
 }
+/** The same email, already written, in Gmail's own window: for a computer with no mail app, where a mailto: link does nothing at all. */
+export const gmailLink = (v: Voucher, to: string, lang: Lang): string =>
+  `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(claimSubject(v, lang))}&body=${encodeURIComponent(claimBody(v, lang))}`
 export const claimLink = (v: Voucher, to: string, lang: Lang): string =>
   `mailto:${to}?subject=${encodeURIComponent(claimSubject(v, lang))}&body=${encodeURIComponent(claimBody(v, lang).replaceAll('\n', '\r\n'))}`

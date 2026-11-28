@@ -102,14 +102,6 @@
       ]
     }
   },
-  "help": [
-    { "en": "The robot says: you already know how to do this.", "ja": "ロボットより：やり方はもう知っているはずです。" },
-    { "en": "The robot says: assistance is a strong word for what happens here.", "ja": "ロボットより：ここで起きることを「ヘルプ」と呼ぶのは言いすぎです。" },
-    { "en": "The robot says: the words are out there on the site. In here they get permission.", "ja": "ロボットより：言葉はサイトのどこかにあります。ここでは許可が下ります。" },
-    { "en": "The robot says: if you have used a terminal before, act natural.", "ja": "ロボットより：ターミナルを使ったことがあるなら、いつも通りで大丈夫です。" },
-    { "en": "The robot says: no menu. No tour. You will be fine.", "ja": "ロボットより：メニューもツアーもありません。大丈夫です。" },
-    { "en": "The robot says: I could tell you. That would make this a very short hobby.", "ja": "ロボットより：教えることもできます。そうすると、この趣味はすぐ終わります。" }
-  ],
   "files": [
     { "name": "notes.txt", "text": { "en": "TODO: sleep. TODO: stop writing TODOs.", "ja": "TODO：寝る。TODO：TODO を書くのをやめる。" } },
     { "name": "do-not-open.txt", "text": { "en": "You had one job.", "ja": "守ることは1つだけでしたね。" } },

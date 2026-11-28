@@ -26,7 +26,7 @@ import { useDock } from './useDock'
 import Scout from '../../Scout'
 import Reveal from './Reveal'
 import Sandwich from './Sandwich'
-import { onCrawlSurvived } from './signals'
+import { engageEstop, onCrawlSurvived } from './signals'
 import { estopUnlocked, noteSudoUse, unlockEstop, revealDue, revealSeen } from './state'
 import {
   PROMPT, complete, createBags, createHistory, distance, joinPageSudo, keepLast, manPage, resolve, typeDuration, typesInstantly, type Action,
@@ -50,7 +50,7 @@ const visit = {
 }
 const draw = createBags()
 const P = data as unknown as {
-  welcome: L[]; errors: L[]; warm: L[]; refusals: L[]; asides: L[]; bugs: L[]; exit: L[]; repeat: L[]; teach: L
+  welcome: L[]; help: L[]; errors: L[]; warm: L[]; refusals: L[]; asides: L[]; bugs: L[]; exit: L[]; repeat: L[]; teach: L
   msg: Record<string, L>; estop: Record<string, L>; results: Record<string, L>; man: Record<string, L>; eggs: Record<string, L>
   sandwich: { grant: L; ate: L[]; label: L }; ui: Record<string, L>
 }
@@ -72,14 +72,14 @@ const REVEAL_SETTLE = 500
 /** At least this long between two "that needs sudo" lines. */
 const NUDGE_GAP = 9000
 
-type Where = 'notice' | 'crawl' | 'halted' | 'questions' | 'chaos'
+type Where = 'notice' | 'crawl' | 'questions' | 'caught' | 'chaos'
 /** Where the visitor is standing, read from the page: the warning screens are not part of this component. */
 function where(): Where {
   const gate = document.querySelector('.gate')
   if (!gate) return 'chaos'
   if (gate.classList.contains('pro')) return 'notice'
   const crawl = gate.querySelector('.crawl')
-  return crawl ? (crawl.hasAttribute('data-halted') ? 'halted' : 'crawl') : 'questions'
+  return crawl ? 'crawl' : gate.querySelector('.caught') ? 'caught' : 'questions'
 }
 
 const emit = (name: string, detail?: unknown) => dispatchEvent(new CustomEvent(name, { detail }))
@@ -227,7 +227,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
       if (!isKeyboardDevice()) return
       if (buf.endsWith('sudo')) { buf = ''; e.preventDefault(); show(true); return }
       if (live.current.gate) {
-        if (buf.endsWith('estop') && where() === 'crawl') { buf = ''; robotSays(t(P.estop.nudge)) }
+        if (buf.endsWith('estop') && (where() === 'crawl' || where() === 'questions')) { buf = ''; robotSays(t(P.estop.nudge)) }
         return
       }
       const plain = commandSecrets().find((s) => !s.requiresUnlock && s.trigger.kind === 'word' && buf.endsWith(s.command!))
@@ -395,15 +395,27 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
 
   const runEstop = (cost: Cost) => {
     const w = where()
-    if (w === 'crawl') {
+    if (w === 'crawl' || w === 'questions') {
       if (pay(cost) === null) return
-      print(t(P.estop.engaged), 'robot')
-      emit('portfolio:estop')
+      const line = t(P.estop.engaged)
+      print(line, 'robot')
       used()
-      leaveThen(() => robotSays(t(P.estop.engaged), { ms: 5000 }))
+      // the line is read, the window leaves, and the visitor is in
+      leaveThen(() => { engageEstop(); sayOnArrival(line) })
       return
     }
-    print(t(w === 'halted' ? P.estop.already : w === 'notice' ? P.estop.notStarted : w === 'questions' ? P.estop.over : P.estop.inChaos), 'robot')
+    print(t(w === 'notice' ? P.estop.notStarted : w === 'caught' ? P.estop.over : P.estop.inChaos), 'robot')
+  }
+  /** The pet robot is only there once the site is: its line waits for it. */
+  const sayOnArrival = (line: string) => {
+    let tries = 0
+    const id = window.setInterval(() => {
+      const there = !live.current.gate && !!document.querySelector('.scout-dock')
+      if (!there && ++tries < 80) return
+      clearInterval(id)
+      if (there) robotSays(line, { ms: 5000, later: true })
+    }, 150)
+    timers.current.push(id)
   }
 
   const act = (line: string) => {
@@ -427,7 +439,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
     if (limitNow()) { if (cost.base > 0) { turnAway(); return } } else visit.turnedAway = 0
     if (a.k === 'builtin') {
       if (pay(cost) === null) return
-      if (a.name === 'help') print(pick('help', U.help), 'man')
+      if (a.name === 'help') P.help.forEach((l) => print(t(l), 'man', false, 'help'))
       else if (a.name === 'whoami') {
         const reach = foundFor(found(), true)
         print(t(P.msg.whoami).replace('{n}', String(secrets.filter(isFound).length)).replace('{m}', String(secrets.length)), 'man')
@@ -558,7 +570,7 @@ export default function Sudo({ lang, gate }: { lang: Lang; gate: boolean }) {
   const change = (v: string) => {
     setText(v)
     // "sudo estop" typed straight onto the page while the crawl runs needs no Enter
-    if (fromPage.current && /^[ _-]estop$/i.test(v) && where() === 'crawl' && estopUnlocked()) {
+    if (fromPage.current && /^[ _-]estop$/i.test(v) && (where() === 'crawl' || where() === 'questions') && estopUnlocked()) {
       fromPage.current = false
       setText('')
       printTyped('sudo estop')

@@ -3,7 +3,7 @@ import { sfx, startMusic } from './chaos/sfx'
 import MuteButton from './chaos/MuteButton'
 import { isKeyboardDevice } from './chaos/device'
 import { sudoOn } from './lab'
-import { crawlSurvived } from './chaos/sudo/signals'
+import { crawlSurvived, onEstop } from './chaos/sudo/signals'
 
 type Lang = 'en' | 'ja'
 type L = { en: string; ja: string }
@@ -59,7 +59,6 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
   const [ready, setReady] = useState(reduced)
   const [canSkip, setCanSkip] = useState(false)
   const [caught, setCaught] = useState(false) // said they did not read the message on the last question
-  const [halted, setHalted] = useState(false) // "sudo estop": the crawl is stopped and waits at Proceed
   const [seen, setSeen] = useState<L | null>(null) // survived this crawl before (and has a keyboard): the first line says how to stop it
   const stopMusic = useRef<(() => void) | null>(null)
   useEffect(() => {
@@ -89,14 +88,16 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
     el.style.animationDuration = `${sec}s`
     crawlMs.current = sec * 1000
   }, [step, reduced, lang, seen])
-  // the emergency stop (chaos/sudo): the text halts at its end, where it can still be read, and Proceed is there. Nothing further.
+  // the emergency stop (chaos/sudo), from the crawl or any of the questions: straight in, with nothing else to answer
   useEffect(() => {
-    if (step !== -1 || !sudoOn()) return
-    const stop = () => { stopMusic.current?.(); stopMusic.current = null; sfx('thud'); setHalted(true); setCanSkip(true) }
-    addEventListener('portfolio:estop', stop)
-    return () => removeEventListener('portfolio:estop', stop)
-  }, [step])
-  useLayoutEffect(() => { if (halted) { const el = crawlRef.current?.parentElement?.parentElement; if (el) el.scrollTop = el.scrollHeight } }, [halted])
+    if (step < -1 || caught || !sudoOn()) return
+    return onEstop(() => {
+      stopMusic.current?.(); stopMusic.current = null
+      sfx('thud')
+      crawlSurvived() // whoever has earned this has been through it, and a new Remix run can count it again
+      onConfirm()
+    })
+  }, [step, caught, onConfirm])
   /** Proceed or OK at the end of the crawl: on to the questions, and the crawl has been survived. */
   const leaveCrawl = (sound: 'blip' | 'alarm') => { sfx(sound); crawlSurvived(); setStep(0) }
   useEffect(() => {
@@ -148,7 +149,7 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
       <MuteButton lang={lang} />
       {!s ? (
         <>
-          <div className={reduced || halted ? 'crawl crawl-static' : 'crawl'} data-halted={halted || undefined}>
+          <div className={reduced ? 'crawl crawl-static' : 'crawl'}>
             <div className="crawl-plane">
               <div className="crawl-inner" ref={crawlRef} onAnimationEnd={() => setReady(true)}>
                 {seen && <p className="crawl-sudo">{t(seen)}</p>}
@@ -160,8 +161,8 @@ export default function ChaosGate({ lang, onConfirm, onCancel }: { lang: Lang; o
           </div>
           <div className="gate-actions">
             <button className="btn" onClick={onCancel}>{lang === 'en' ? 'Take me back' : '戻る'}</button>
-            {canSkip && (!ready || halted) && <button key={halted ? 'halted' : 'skip'} className={halted ? 'btn chaos-btn' : 'btn'} autoFocus={halted} onClick={() => leaveCrawl('blip')}>{lang === 'en' ? 'Proceed' : '進む'}</button>}
-            {ready && !halted && <button className="btn chaos-btn" autoFocus onClick={() => leaveCrawl('alarm')}>OK</button>}
+            {canSkip && !ready && <button className="btn" onClick={() => leaveCrawl('blip')}>{lang === 'en' ? 'Proceed' : '進む'}</button>}
+            {ready && <button className="btn chaos-btn" autoFocus onClick={() => leaveCrawl('alarm')}>OK</button>}
           </div>
         </>
       ) : (

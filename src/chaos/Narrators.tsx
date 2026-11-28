@@ -1,3 +1,4 @@
+import { commentTier, legendChance } from './legend'
 import { useEffect, useRef } from 'react'
 import data from '../content/jokes/narrators.json'
 import sudoText from '../content/jokes/sudo.json'
@@ -68,9 +69,8 @@ export default function Narrators({ lang, found, say, award }: Props) {
             const k = names[Math.floor(Math.random() * names.length)]
             pick = { key: k, list: NARRATORS[k].lines, narrator: k }
           }
-          // about 0.5% of comments are legendary (gold toast, an achievement) and about 3% are rare
-          const roll = Math.random()
-          const tier = roll < 0.005 ? 'legendary' : roll < 0.035 ? 'rare' : 'normal'
+          // a legendary one (gold toast, an achievement) is very rare until it is the only thing left to find (legend.ts); about 3% are rare
+          const tier = commentTier(Math.random(), legendChance(fd, isKeyboardDevice()))
           const list = tier === 'legendary' ? LEGENDARY : tier === 'rare' ? RARE : pick.list
           const line = list[draw(tier === 'normal' ? pick.key : tier, list.length)][lg]
           const words = line.split(/\s+/).length
