@@ -249,6 +249,7 @@ export default function Chaos() {
   const [pileStage, setPileStage] = useState(0)
   const [restoring, setRestoring] = useState(false) // the page is still being put back: no second press yet
   const restoreTimer = useRef<() => void>(() => {})
+  const goingBack = useRef<(() => void) | null>(null) // finishes the Moon's slow way back at once
   const stopWork = useRef<(() => void) | null>(null)
   useEffect(() => () => { stopWork.current?.() }, [])
   const [count, setCount] = useState(10) // the "you have to wait" countdown: starts at 10 and does not stop at 0
@@ -300,7 +301,7 @@ export default function Chaos() {
   useEffect(() => { if (cena === 3) cenaShownAt.current = escapeNow() }, [cena])
   const [stops, setStops] = useState<{ id: string; at: number }[]>([])
   const toastTimer = useRef<number>(0)
-  const collapse = useRef<{ stop: (slow?: boolean) => void } | null>(null)
+  const collapse = useRef<ReturnType<typeof gravityCollapse> | null>(null)
 
   const run = useCallback((id: string, tier: Tier, prompted: boolean, cooldownMs?: number) => {
     return sched.current?.start({ id, tier, prompted, cooldownMs }) ?? false
@@ -405,8 +406,9 @@ export default function Chaos() {
     return () => removeEventListener('keydown', k)
   }, [setMode])
 
-  // tidy the pile if Chaos unmounts (Esc or the header toggle) while it is active
-  useEffect(() => () => { collapse.current?.stop(); collapse.current = null }, [])
+  // tidy the pile if Chaos unmounts (Esc or the header toggle) while it is active. One already being put back (slowly, over twenty
+  // seconds) is finished there and then: otherwise the calm page would go on drifting
+  useEffect(() => () => { collapse.current?.stop(); collapse.current = null; goingBack.current?.(); goingBack.current = null }, [])
 
   // reading detection: slow scrolling or recent small scrolls pause unprompted gags
   useEffect(() => {
@@ -1142,7 +1144,9 @@ export default function Chaos() {
   const restore = useCallback(() => {
     clearTimeout(noteTimer.current)
     setNoteUp(false)
-    const ms = collapse.current?.stop(true) ?? 0 // slowly
+    const back = collapse.current
+    const ms = back?.stop(true) ?? 0 // slowly
+    goingBack.current = back ? back.finish : null
     collapse.current = null
     sfx('restore')
     setPile(false)
@@ -1614,7 +1618,7 @@ function spinPage(done: () => void): () => void {
  * G1: gravity breaks. Everything on the whole page (not just what is on screen) falls toward the bottom of the page
  * (dir 1) or up to the top (dir -1), and the page itself scrolls that way so you watch it all land. stop() puts everything back and scrolls home.
  */
-function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?: boolean } = {}): { stop: (slow?: boolean) => number } {
+function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?: boolean } = {}): { stop: (slow?: boolean) => number; finish: () => void } {
   const startY = scrollY
   // sections skip rendering while off screen (content-visibility); force them to lay out so every element can be measured
   document.documentElement.classList.add('all-visible')
@@ -1746,7 +1750,10 @@ function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?:
     raf = requestAnimationFrame(draw)
   }
   draw()
+  let settle: (() => void) | null = null // set while the pieces are on their way back
   return {
+    /** Whatever is still on its way back is put back at once, and the page is where the visitor left it. */
+    finish() { settle?.() },
     stop(slow = false) {
       const ms = slow ? 20000 : 900 // "slowly" means slowly: everything drifts back over twenty seconds, behind a blank page, with a countdown
       cancelAnimationFrame(raf)
@@ -1770,12 +1777,22 @@ function gravityCollapse(dir: 1 | -1 = 1, opts: { keepHeader?: boolean; inView?:
         if (u < 1) requestAnimationFrame(glide)
       }
       glide()
-      setTimeout(() => {
+      const tidyUp = () => {
+        settle = null
         for (const i of items) { if (i.saved === null) i.el.removeAttribute('style'); else i.el.setAttribute('style', i.saved) }
         if (header) { if (savedHeader === null) header.removeAttribute('style'); else header.setAttribute('style', savedHeader) }
         if (pinned) { if (pinnedStyle === null) pinned.removeAttribute('style'); else pinned.setAttribute('style', pinnedStyle) }
         document.documentElement.classList.remove('all-visible')
-      }, ms + 100)
+      }
+      const later = window.setTimeout(tidyUp, ms + 100)
+      settle = () => {
+        clearTimeout(later)
+        scrolling = false
+        for (const i of items) i.el.style.transition = 'none'
+        void document.body.offsetHeight // the pieces are home before their styles are handed back
+        tidyUp()
+        window.scrollTo({ top: startY, behavior: 'instant' })
+      }
       return ms
     },
   }
