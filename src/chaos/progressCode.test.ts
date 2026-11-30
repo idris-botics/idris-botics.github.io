@@ -65,6 +65,27 @@ describe('save codes', () => {
   })
 })
 
+describe('codes from before a reset', () => {
+  // made by the site before codes carried the reset number: moon, roll and omae
+  const LEGACY = encodeIndices([0, 1, 2], IDX_SPAN, 2)
+  it('are refused, and recognised as old rather than mistyped', () => {
+    expect(readSaveCode(LEGACY)).toEqual({ ok: false, reason: 'old' })
+    expect(readSaveCode(LEGACY.toLowerCase().replace(/-/g, ' '))).toEqual({ ok: false, reason: 'old' })
+  })
+  it('no earlier code passes as a current one, whatever it holds', () => {
+    for (let n = 0; n < 1024; n++) {
+      const idx = Array.from({ length: IDX_SPAN }, (_, i) => i).filter((i) => (n >> (i % 10)) & 1)
+      expect(decodeIndices(encodeIndices(idx, IDX_SPAN, 2)).ok).toBe(false)
+    }
+  })
+  it('a code made now restores, and looks like the old ones', () => {
+    const now = saveCodeFor(['moon', 'roll', 'omae'])
+    expect(readSaveCode(now).ok).toBe(true)
+    expect(now).not.toBe(LEGACY)
+    expect(now.length).toBe(LEGACY.length)
+  })
+})
+
 describe('registry index numbers', () => {
   // The index of a secret is part of every save code ever handed out. This table pins them: an existing line must never change.
   // To add a secret, give it the next free number and add a line here. To remove one, add its number to RETIRED_IDX (never reuse it).

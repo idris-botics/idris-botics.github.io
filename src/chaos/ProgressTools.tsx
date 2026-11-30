@@ -15,6 +15,7 @@ const T = {
   fieldLabel: { en: 'Paste a save code', ja: 'セーブコードを貼り付け' },
   go: { en: 'Restore', ja: '復元' },
   bad: { en: 'That code does not look right. Check it for a typo and try again.', ja: 'そのコードは正しくないようです。打ち間違いがないか確認して、もう一度お試しください。' },
+  old: { en: 'That code is from before the reset. Everyone starts again.', ja: 'そのコードはリセット前のものです。全員が最初からのスタートです。' },
   none: { en: 'There is nothing in that code.', ja: 'そのコードには何も入っていません。',},
   nothingNew: { en: 'Nothing new: you already have all of those.', ja: '新しいものはありません。すべて取得済みです。' },
 } satisfies Record<string, L>
@@ -48,7 +49,7 @@ export default function ProgressTools({ lang }: { lang: Lang }) {
   }
   const run = () => {
     const r = readSaveCode(typed)
-    if (!r.ok) { setMsg(r.reason === 'empty' ? T.none[lang] : T.bad[lang]); return }
+    if (!r.ok) { setMsg(r.reason === 'empty' ? T.none[lang] : r.reason === 'old' ? T.old[lang] : T.bad[lang]); return }
     const added = mergeFound(r.ids)
     const extra = r.ignored ? skipped(r.ignored, lang) : ''
     setMsg((added > 0 ? restored(added, lang) : r.ids.length ? T.nothingNew[lang] : T.none[lang]) + extra)

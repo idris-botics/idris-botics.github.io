@@ -36,7 +36,8 @@ const watch = (p, ms) => p.evaluate((len) => new Promise((res) => {
         if (!born.has(t)) born.set(t, performance.now())
         if (performance.now() - born.get(t) > 300) {
           const b = t.getBoundingClientRect(), r = d.getBoundingClientRect(), cx = (r.left + r.right) / 2
-          const tip = t.classList.contains('tail-left') ? b.left + 40 : b.right - 40
+          const slid = parseFloat(getComputedStyle(t, '::after').translate) || 0
+          const tip = (t.classList.contains('tail-left') ? b.left + 40 : b.right - 40) + slid
           const below = t.classList.contains('tail-top')
           out.push({ across: Math.abs(tip - cx), gap: below ? b.top - r.bottom : r.top - b.bottom, on: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, travelled: innerWidth - cx, flip: t.classList.contains('tail-left'), below })
         }

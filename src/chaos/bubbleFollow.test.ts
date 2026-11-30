@@ -5,7 +5,7 @@ const screen = { w: 1280, h: 720 }
 const size = { w: 300, h: 80 }
 const robot = (x: number, y: number) => ({ left: x - 35, right: x + 35, top: y - 40, bottom: y + 40 })
 /** Where the tail's tip is, across. */
-const tip = (s: ReturnType<typeof placeBubble>) => (s.flipX ? s.left + TAIL_IN : s.left + size.w - TAIL_IN)
+const tip = (s: ReturnType<typeof placeBubble>, w = size.w) => (s.flipX ? s.left + TAIL_IN : s.left + w - TAIL_IN) + s.tailShift
 
 describe('the bubble goes with the robot', () => {
   it('sits above it, tail over its head', () => {
@@ -19,6 +19,16 @@ describe('the bubble goes with the robot', () => {
     expect(s.flipX).toBe(true)
     expect(tip(s)).toBe(60)
     expect(s.left).toBeGreaterThanOrEqual(8)
+  })
+  it('slides the tail when a wide bubble on a phone cannot go as far as the robot', () => {
+    const phone = { w: 390, h: 664 }, wide = { w: 312, h: 120 }
+    for (let x = 48; x <= 342; x++) expect(tip(placeBubble(robot(x, 500), wide, phone), wide.w), `robot at ${x}`).toBeCloseTo(x, 5)
+    // past that the tail stops short of the bubble's corner
+    for (const x of [0, 20, 370, 390]) {
+      const s = placeBubble(robot(x, 500), wide, phone)
+      expect(tip(s, wide.w) - s.left).toBeGreaterThanOrEqual(TAIL_IN)
+      expect(s.left + wide.w - tip(s, wide.w)).toBeGreaterThanOrEqual(TAIL_IN)
+    }
   })
   it('goes underneath when there is no room above', () => {
     const s = placeBubble(robot(700, 60), size, screen)

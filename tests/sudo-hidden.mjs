@@ -45,7 +45,7 @@ const found = (p) => p.evaluate(() => Object.keys(JSON.parse(localStorage.getIte
 const counter = async (p) => (await p.locator('.ach > .btn').first().innerText({ timeout: 2000 }).catch(() => '')).replace(/\s+/g, ' ')
 /** Everything a visitor can see or hear read out. */
 const words = (p) => p.evaluate(() => `${document.body.innerText} ${[...document.querySelectorAll('[aria-label], [title], [role=status]')].map((e) => `${e.getAttribute('aria-label') ?? ''} ${e.getAttribute('title') ?? ''} ${e.textContent}`).join(' ')}`)
-const progress = (ids) => ({ 'chaos-progress': JSON.stringify({ schema: 1, updated: 5, found: Object.fromEntries(ids.map((a, i) => [a, { found: true, at: i + 1, help: 0 }])) }) })
+const progress = (ids) => ({ 'chaos-progress': JSON.stringify({ epoch: 3, schema: 1, updated: 5, found: Object.fromEntries(ids.map((a, i) => [a, { found: true, at: i + 1, help: 0 }])) }) })
 const focusPage = (p) => p.evaluate(() => document.activeElement?.blur?.())
 const section = async (name, fn) => {
   if (ONLY && !ONLY.includes(name)) return
@@ -145,7 +145,7 @@ await section('narrow-computer', async () => {
 })
 
 await section('remix-as-before', async () => {
-  const { ctx, p } = await open({ seed: { 'chaos-remix': '1' } })
+  const { ctx, p } = await open({ seed: { 'chaos-epoch': '3', 'chaos-remix': '1' } })
   await enterChaos(p); await wait(p, 3000); await focusPage(p)
   await type(p, 'cat'); await wait(p, 1800)
   const cat = await p.evaluate(() => { const v = document.querySelector('.clip video'); return !!v && /cat-poster/.test(v.getAttribute('poster') ?? '') })

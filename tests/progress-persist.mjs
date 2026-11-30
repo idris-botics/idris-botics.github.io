@@ -162,6 +162,12 @@ let code = ''
   await p.getByRole('button', { name: 'Restore', exact: true }).click()
   await p.waitForTimeout(300)
   check(/does not look right/.test(await p.locator('.hb-progress [role=status]').innerText()), 'nonsense is rejected too')
+  // a real code saved before the reset (moon, roll and omae)
+  await p.getByLabel('Paste a save code').fill('IDRIS-7000-00XG')
+  await p.getByRole('button', { name: 'Restore', exact: true }).click()
+  await p.waitForTimeout(300)
+  check(/from before the reset/.test(await p.locator('.hb-progress [role=status]').innerText()), 'a code saved before the reset is refused, and says why')
+  check((await count(p)) === 1, 'and brings nothing back')
   await ctx.close()
 }
 
