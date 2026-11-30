@@ -1,4 +1,5 @@
 name: Deploy to GitHub Pages
+# Only the <user>.github.io repository publishes. Anywhere else (the private working repository) the same checks and build run, and stop there.
 on:
   push:
     branches: [main]
@@ -33,9 +34,11 @@ jobs:
           VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID }} # a repository variable (not a secret); empty means analytics stays off
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
+        if: endsWith(github.repository, '.github.io')
         with: { path: dist }
   deploy:
     needs: build
+    if: endsWith(github.repository, '.github.io')
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
