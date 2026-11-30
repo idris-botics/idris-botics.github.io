@@ -8,25 +8,29 @@
 // The record is a map of achievement id -> { found: true, at: when, help: hint tier used (0 none, 3 = the answer) }.
 // When secrets are added or removed nothing is thrown away: on load every id the registry still knows is kept and only unknown ids are dropped,
 // so x / N stays correct. SCHEMA changes only when the *format* changes; each old format has a migration below.
+// The one deliberate exception is a raised EPOCH (epoch.ts): copies saved before it are ignored, each judged on its own.
 import { ACH_NAMES } from './secretsRegistry'
 import { readPace, type Pace } from './tokens/ledger'
+import { EPOCH, EPOCH_KEY } from './epoch'
 
 export const SCHEMA = 1
 export const PROGRESS_KEY = 'chaos-progress' // localStorage
-export const COOKIE_NAME = 'chaos_progress'
+export const COOKIE_NAME = `chaos_progress_${EPOCH}`
+const OLD_COOKIE_NAMES = ['chaos_progress', ...Array.from({ length: EPOCH - 2 }, (_, i) => `chaos_progress_${i + 2}`)]
 const COOKIE_MAX_AGE = 31536000 // one year, in seconds
 const IDB_NAME = 'idris-site'
 const IDB_STORE = 'kv'
 const IDB_KEY = 'progress'
 const IDB_TIMEOUT = 1500
-// shapes written by older builds, read once and then removed
+// shapes only older builds wrote. All of them are from before the current epoch, so they are removed unread
 const LEGACY_LOCAL = 'achievements' // schema 0: a bare list of ids
 const LEGACY_SESSION = 'achievements-state' // schema 0: { v, list, keep }
+const EARLIER_STATE = ['chaos-sudo', 'chaos-remix', 'chaos-remix-runs'] // console and Remix state: cleared once per epoch
 
 /** `via: 'code'` is one brought in by a save code and not yet done in this browser. It counts like any other, except towards the wish voucher. */
 export type Entry = { found: true; at: number; help: number; via?: 'code' }
 export type Found = Record<string, Entry>
-/** `pace` is the sudo console's usage ledger (tokens/ledger.ts), under a neutral name. It travels with the record and survives a reset. */
+/** `pace` is the sudo console's usage ledger (tokens/ledger.ts), under a neutral name. It travels with the record and survives a Remix reset. */
 export type Saved = { schema: number; updated: number; found: Found; pace?: Pace }
 
 const known = (id: string): boolean => Object.prototype.hasOwnProperty.call(ACH_NAMES, id) // not `in`: ids like "constructor" are not secrets
@@ -77,6 +81,10 @@ export function migrate(raw: unknown): Saved | null {
 
 // --- state ------------------------------------------------------------------------------------------------------------------------------------
 
+/** A stored copy counts only if it was saved in this epoch. */
+const readCurrent = (raw: unknown): Saved | null => (isObj(raw) && raw.epoch === EPOCH ? migrate(raw) : null)
+const stamped = (s: Saved) => ({ ...s, epoch: EPOCH })
+
 const blank = (): Saved => ({ schema: SCHEMA, updated: 0, found: {} })
 let state: Saved = blank()
 let fromCookie = false // the record came from the cookie alone, so it has no time and must not outvote IndexedDB
@@ -115,7 +123,7 @@ export const subscribeProgress = (fn: () => void): (() => void) => { listeners.a
 // --- the three places -------------------------------------------------------------------------------------------------------------------------
 
 function readLocal(): Saved | null {
-  try { return migrate(JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? 'null')) } catch { return null }
+  try { return readCurrent(JSON.parse(localStorage.getItem(PROGRESS_KEY) ?? 'null')) } catch { return null }
 }
 
 const cookieParts = (): string[] | null => {
@@ -128,15 +136,8 @@ function readCookie(): string[] | null {
   const parts = cookieParts()
   return parts ? parts.filter(known) : null
 }
-// ~<balance in tenths>_<minute>, both base 36: enough to restore the balance if everything else is cleared
-const cookiePace = (p: Pace): string => `~${Math.round(p.b * 10).toString(36)}_${Math.floor(p.at / 60000).toString(36)}`
-function readCookiePace(): Pace | undefined {
-  const m = cookieParts()?.map((x) => /^~([0-9a-z]+)_([0-9a-z]+)$/.exec(x)).find(Boolean)
-  if (!m) return undefined
-  return readPace({ b: parseInt(m[1], 36) / 10, at: parseInt(m[2], 36) * 60000 }) ?? undefined
-}
 
-const writeLocal = (s: Saved) => { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(s)) } catch { /* storage can be blocked or full */ } }
+const writeLocal = (s: Saved) => { try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(stamped(s))) } catch { /* storage can be blocked or full */ } }
 
 function writeCookie(ids: string[]) {
   try {
@@ -169,7 +170,7 @@ async function readIdb(): Promise<Saved | null> {
     return await new Promise<Saved | null>((resolve) => {
       try {
         const r = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(IDB_KEY)
-        r.onsuccess = () => resolve(migrate(r.result ?? null))
+        r.onsuccess = () => resolve(readCurrent(r.result ?? null))
         r.onerror = () => resolve(null)
       } catch { resolve(null) }
     })
@@ -183,7 +184,7 @@ async function writeIdb(s: Saved): Promise<void> {
     await new Promise<void>((resolve) => {
       try {
         const tx = db.transaction(IDB_STORE, 'readwrite')
-        tx.objectStore(IDB_STORE).put(s, IDB_KEY)
+        tx.objectStore(IDB_STORE).put(stamped(s), IDB_KEY)
         tx.oncomplete = () => resolve()
         tx.onerror = () => resolve()
         tx.onabort = () => resolve()
@@ -203,7 +204,7 @@ function persist(idb = true) {
   const snapshot = { ...state, found: { ...state.found } }
   writeLocal(snapshot)
   const restored = Object.entries(snapshot.found).filter(([, e]) => e.via === 'code').map(([id]) => `!${id}`)
-  writeCookie([...Object.keys(snapshot.found), ...restored, ...(snapshot.pace ? [cookiePace(snapshot.pace)] : [])])
+  writeCookie([...Object.keys(snapshot.found), ...restored])
   if (idb) queueIdb(snapshot)
 }
 
@@ -230,30 +231,38 @@ const union = (a: Found, b: Found): Found => {
   return out
 }
 
-/** Reads what is on this device right now (localStorage, then the cookie, plus anything an older build left) and heals the other places. */
+/**
+ * Removes what earlier epochs left behind. It never decides whether a progress copy counts: each copy says that for itself, so a visitor who
+ * loses one of the three (the marker below goes with localStorage) still gets the progress back from the other two.
+ */
+function clearEarlierEpoch() {
+  try {
+    if (localStorage.getItem(EPOCH_KEY) !== String(EPOCH)) {
+      for (const k of EARLIER_STATE) localStorage.removeItem(k)
+      localStorage.setItem(EPOCH_KEY, String(EPOCH))
+    }
+    localStorage.removeItem(LEGACY_LOCAL)
+    if (localStorage.getItem(PROGRESS_KEY) !== null && !readLocal()) localStorage.removeItem(PROGRESS_KEY)
+  } catch { /* blocked storage: do not make the page fail */ }
+  try { sessionStorage.removeItem(LEGACY_SESSION) } catch { /* ignore */ }
+  try {
+    for (const name of OLD_COOKIE_NAMES) {
+      if (document.cookie.split('; ').some((c) => c.startsWith(`${name}=`))) document.cookie = `${name}=; Path=/; SameSite=Lax; Secure; Max-Age=0`
+    }
+  } catch { /* cookies can be blocked */ }
+}
+
+/** Reads what is on this device right now (localStorage, then the cookie) and removes what an earlier epoch left. */
 function load() {
+  clearEarlierEpoch()
   let rec = readLocal()
   fromCookie = false
   if (!rec) {
-    const ids = readCookie(), pace = readCookiePace()
+    const ids = readCookie()
     const restored = new Set(cookieParts()?.filter((x) => x.startsWith('!')).map((x) => x.slice(1)))
-    if (ids?.length || pace) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries((ids ?? []).map((id) => [id, { found: true as const, at: 0, help: 0, ...(restored.has(id) ? { via: 'code' as const } : {}) }])), ...(pace ? { pace } : {}) }; fromCookie = true }
-  }
-  let changed = false
-  // older builds: a list in localStorage, or the visit hand-over in sessionStorage. They are folded in, then removed.
-  const legacy: unknown[] = []
-  try { legacy.push(JSON.parse(localStorage.getItem(LEGACY_LOCAL) ?? 'null')) } catch { /* ignore */ }
-  try { legacy.push(JSON.parse(sessionStorage.getItem(LEGACY_SESSION) ?? 'null')) } catch { /* ignore */ }
-  for (const raw of legacy) {
-    const old = migrate(raw)
-    if (old && Object.keys(old.found).length) { rec = { schema: SCHEMA, updated: Math.max(rec?.updated ?? 0, old.updated), found: union(rec?.found ?? {}, old.found), ...(rec?.pace ? { pace: rec.pace } : {}) }; changed = true }
+    if (ids?.length) { rec = { schema: SCHEMA, updated: 0, found: Object.fromEntries(ids.map((id) => [id, { found: true as const, at: 0, help: 0, ...(restored.has(id) ? { via: 'code' as const } : {}) }])) }; fromCookie = true }
   }
   state = rec ?? blank()
-  if (changed) persist() // write the merged record back to every place
-  if (changed) {
-    try { localStorage.removeItem(LEGACY_LOCAL) } catch { /* ignore */ }
-    try { sessionStorage.removeItem(LEGACY_SESSION) } catch { /* ignore */ }
-  }
 }
 
 /**
@@ -269,7 +278,7 @@ export async function hydrateProgress(): Promise<void> {
     return
   }
   const before = JSON.stringify(state.found)
-  // the ledger brought up to date last is the true one; the cookie's copy is only a balance, so the full one wins over it
+  // the ledger brought up to date last is the true one; the cookie carries no balance
   const pace = fromCookie ? idb.pace ?? state.pace : laterPace(state.pace, idb.pace)
   if (fromCookie || idb.updated === state.updated) state = { schema: SCHEMA, updated: Math.max(idb.updated, state.updated), found: union(state.found, idb.found) }
   else if (idb.updated > state.updated) state = idb // it is the newest copy: take it as it is

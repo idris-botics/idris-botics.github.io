@@ -101,17 +101,24 @@ const scrollToId = (p, id, off = 60) => p.evaluate(([i, o]) => { const e = docum
   await p.context().close()
 }
 
-// 6. cookie banner: appears, is eaten bite by bite, leaves; the Eat it button works
+// 6. cookie banner waits untouched until Eat it starts the bite-by-bite feast
 {
   const p = await fresh({ rand: 0.99, skip: ['rolled', 'cena'] })
   await p.evaluate(() => dispatchEvent(new CustomEvent('portfolio:repeat-event', { detail: 'cookie' }))) // it now comes by itself after 20 to 90 s; force it for the test
   await p.waitForSelector('.cookie', { timeout: 20000 }).catch(() => {})
   out((await p.locator('.cookie').count()) === 1, 'cookie banner appears')
-  await sleep(4000)
-  const cls = await p.evaluate(() => document.querySelector('.cookie-pic')?.className ?? '')
-  out(/bites-[2-9]/.test(cls), 'the cookie is being eaten (' + cls + ')')
-  await sleep(9500) // ten bites, then the banner closes by itself
-  out((await p.locator('.cookie').count()) === 0, 'the banner leaves once the cookie is gone')
+  await sleep(2500)
+  const untouched = await p.evaluate(() => ({
+    bites: document.querySelector('.cookie-pic')?.className ?? '',
+    eating: document.querySelector('.scout-dock')?.classList.contains('eating') ?? false,
+    pile: document.querySelectorAll('.cookie-pile i').length,
+  }))
+  out(/bites-0/.test(untouched.bites) && !untouched.eating && untouched.pile === 0, 'the cookie stays untouched until clicked')
+  await p.getByRole('button', { name: 'Eat it' }).click()
+  out((await p.locator('.cookie').count()) === 0, 'Eat it closes the banner')
+  out(await p.waitForFunction(() => document.querySelector('.scout-dock')?.classList.contains('eating'), null, { timeout: 2000 }).then(() => true, () => false), 'the robot starts eating only after confirmation')
+  await p.waitForSelector('.scout-dock.stuffed', { timeout: 12000 })
+  out((await p.locator('.scout-dock.stuffed').count()) === 1, 'the confirmed feast ends with a stuffed robot')
   await p.context().close()
 }
 

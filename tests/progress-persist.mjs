@@ -53,10 +53,9 @@ const sections = async (p) => ({ save: p.getByRole('button', { name: 'Save progr
   await award(p, ['moon', 'coffee'])
   check((await count(p)) === 3, 'two more achievements found: 3/29')
   check(await idbHas(p, 3), 'IndexedDB holds all three')
-  const cookies = (await ctx.cookies()).filter((c) => c.name === 'chaos_progress')
-  // on a device with the console there is one more part: the usage balance, as two short numbers
+  const cookies = (await ctx.cookies()).filter((c) => c.name === 'chaos_progress_3')
   const parts = decodeURIComponent(cookies[0]?.value ?? '').split('.')
-  check(cookies.length === 1 && parts.filter((x) => !/^~[0-9a-z]+_[0-9a-z]+$/.test(x)).join('.') === 'survived-crawl.moon.coffee', `cookie holds only the ids, and the balance (${cookies[0]?.value})`)
+  check(cookies.length === 1 && parts.join('.') === 'survived-crawl.moon.coffee', `cookie holds only achievement ids (${cookies[0]?.value})`)
   check(cookies[0]?.secure === true && cookies[0]?.sameSite === 'Lax', 'cookie is Secure and SameSite=Lax')
   const secs = cookies[0] ? cookies[0].expires - Date.now() / 1000 : 0
   check(secs > 364 * 86400 && secs < 366 * 86400, `cookie lasts a year (${Math.round(secs / 86400)} days)`)

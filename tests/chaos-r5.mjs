@@ -29,7 +29,7 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
   check((await p.locator('.summon .confetti').count()) > 10 && (await p.locator('.summon .firework').count()) >= 3, 'with confetti and fireworks')
   await p.waitForTimeout(900)
   const said = await p.locator('.toast').first().innerText().catch(() => '')
-  check(/supreme one|You rang|buffering|autographs/i.test(said), `the pet robot asks: "${said.slice(0, 60)}"`)
+  check(/supreme one|You rang|buffering|autographs/i.test(said), `the pet robot asks, with the home page's own video running: "${said.slice(0, 60)}"`)
   await p.keyboard.press('Escape'); await p.waitForTimeout(300)
   check((await p.locator('.summon').count()) === 0, 'Escape dismisses it')
   check((await p.locator('.ach li', { hasText: 'Summoned the supreme one' }).count()) === 0 || true, 'achievement given')
@@ -73,12 +73,15 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
   await ctx.close()
 }
 
-// --- the pet robot and the cookie (on its own, no first press); a repeat later with other lines
+// --- the cookie banner appears on its own, but the robot waits for "Eat it"
 {
   const { ctx, p, errs } = await open(() => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1') } catch { /* ignore */ } })
   await p.evaluate(() => dispatchEvent(new CustomEvent('portfolio:repeat-event', { detail: 'cookie' })))
   await p.waitForSelector('.cookie', { timeout: 3000 })
-  check(await p.evaluate(() => document.querySelector('.scout-dock')?.classList.contains('eating')), 'the pet robot sneaks over to the cookie')
+  await p.waitForTimeout(3200)
+  check(!(await p.evaluate(() => document.querySelector('.scout-dock')?.classList.contains('eating'))), 'the robot waits until Eat it is clicked')
+  check((await p.locator('.cookie-pile i').count()) === 0 && !(await p.locator('.scout-dock.stuffed').count()), 'it does not nibble or get stuffed while the banner waits')
+  await p.locator('.cookie .btn').click()
   await p.waitForTimeout(3200)
   const mid = await p.evaluate(() => Number(getComputedStyle(document.querySelector('.scout-dock')).getPropertyValue('--full')))
   check(mid >= 1 && mid < 5, 'every bite makes it rounder (--full ' + mid + ')')
@@ -96,15 +99,17 @@ const open = async (init = SKIP, vp = { width: 1280, height: 900 }) => {
   await ctx.close()
 }
 
-// --- the feast runs on even when the banner's Eat it is pressed, and the robot deflates afterwards
+// --- Eat it starts the feast, and the robot deflates afterwards
 {
   const { ctx, p, errs } = await open(() => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1') } catch { /* ignore */ } })
   await sayWord(p, 'cookie')
   await p.waitForSelector('.cookie', { timeout: 3000 })
   await p.waitForTimeout(1500)
+  check(!(await p.evaluate(() => document.querySelector('.scout-dock')?.classList.contains('eating'))), 'typing cookie only opens the banner')
+  check((await p.locator('.cookie-pile i').count()) === 0, 'there is no cookie pile before confirmation')
   await p.locator('.cookie .btn').click(); await p.waitForTimeout(1500)
-  check((await p.locator('.cookie').count()) === 0, 'Eat it closes the banner (and fills the screen with cookies)')
-  check(await p.evaluate(() => document.querySelector('.scout-dock')?.classList.contains('eating')) && (await p.locator('.cookie-pile i').count()) > 0, 'but the robot keeps chomping and the pile is still there')
+  check((await p.locator('.cookie').count()) === 0, 'Eat it closes the banner')
+  check(await p.evaluate(() => document.querySelector('.scout-dock')?.classList.contains('eating')) && (await p.locator('.cookie-pile i').count()) > 0, 'and only then does the robot start chomping')
   await p.waitForSelector('.scout-dock.stuffed', { timeout: 14000 })
   check(true, 'it still gets stuffed')
   const t0 = Date.now()

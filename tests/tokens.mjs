@@ -141,7 +141,7 @@ await section('meter', async () => {
   const odd = sent.filter((r) => r.method !== 'GET' || r.body || !r.url.startsWith(new URL(base).origin) || !/\.(js|css|woff2?|png|jpe?g|webp|avif|svg|mp4|webm|json)(\?|$)/.test(r.url))
   check(odd.length === 0, `the usage limit sends nothing: only the site's own files were asked for (${odd.map((r) => r.url).slice(0, 3).join(', ')})`)
   const cookies = (await ctx.cookies()).map((c) => c.name)
-  check(cookies.every((n) => n === 'chaos_progress'), `no cookie of its own (${cookies.join(', ')})`)
+  check(cookies.every((n) => n === 'chaos_progress_3'), `no extra progress-cookie name (${cookies.join(', ')})`)
   check(!(await p.evaluate(() => Object.keys(localStorage).some((k) => /token|usage|pace/i.test(k)))), 'and no storage entry of its own')
   await ctx.close()
 })
@@ -301,7 +301,7 @@ await section('day', async () => {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
     const t = Date.now() - 25 * 3600 * 1000
-    localStorage.setItem('chaos-progress', JSON.stringify({ schema: 1, updated: t, found: {}, pace: { b: 0, at: t, d: '2000-01-01', s: [], w: 3 } }))
+    localStorage.setItem('chaos-progress', JSON.stringify({ epoch: 3, schema: 1, updated: t, found: {}, pace: { b: 0, at: t, d: '2000-01-01', s: [], w: 3 } }))
   })
   await openConsole(p)
   check((await meter(p)).now === 0, `a day later the tank is full (${(await meter(p)).now}% used)`)
@@ -420,7 +420,7 @@ await section('julien', async () => {
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
     const t = Date.now() - 100000
-    localStorage.setItem('chaos-progress', JSON.stringify({ schema: 1, updated: t, found: Object.fromEntries(ids.map((id, i) => [id, { found: true, at: t + i, help: 0 }])) }))
+    localStorage.setItem('chaos-progress', JSON.stringify({ epoch: 3, schema: 1, updated: t, found: Object.fromEntries(ids.map((id, i) => [id, { found: true, at: t + i, help: 0 }])) }))
   }, have)
   await p.locator('.hb-btn').click()
   for (let i = 0; i < 16 && !(await p.locator('.clip-video').count()); i++) {
@@ -628,7 +628,7 @@ await section('phone', async () => {
   check((await win(p).count()) === 0 && (await p.locator('.sudo-use').count()) === 0, 'a phone has no console and no meter')
   await openProject(p, 0)
   check((await balance(p)) === null, 'and keeps no balance at all')
-  const cookie = (await ctx.cookies()).find((c) => c.name === 'chaos_progress')?.value ?? ''
+  const cookie = (await ctx.cookies()).find((c) => c.name === 'chaos_progress_3')?.value ?? ''
   check(!cookie.includes('~'), 'its cookie holds only the ids, as before')
   check(await p.evaluate(() => !performance.getEntriesByType('resource').some((r) => /\/earn-/.test(r.name))), 'and never fetches the part that watches what is earned')
   await ctx.close()

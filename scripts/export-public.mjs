@@ -20,6 +20,9 @@ run('git', ['archive', '--format=tar', '-o', join(out, '_export.tar'), 'HEAD'])
 run('tar', ['-xf', '_export.tar'], { cwd: out })
 rmSync(join(out, '_export.tar'))
 
+// the coding assistants' skill files are tools for working on the site, not part of it
+for (const p of ['.agents', 'skills-lock.json']) rmSync(join(out, p), { recursive: true, force: true })
+
 // docs: keep the credits (without the questions to the owner); drop every working note
 const credits = readFileSync(join(out, 'docs/credits.md'), 'utf8').split('\n## Questions for Idris')[0].trimEnd() + '\n'
 rmSync(join(out, 'docs'), { recursive: true, force: true })

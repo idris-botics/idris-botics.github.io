@@ -10,7 +10,7 @@ let bad = 0
 const check = (ok, msg) => { console.log(ok ? 'ok  ' : 'FAIL', msg); if (!ok) bad++ }
 const open = async (remixValue) => {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 } })
-  await ctx.addInitScript((v) => { try { sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1'); sessionStorage.setItem('cookie', '1'); if (v !== null) localStorage.setItem('chaos-remix', v) } catch { /* ignore */ } }, remixValue)
+  await ctx.addInitScript((v) => { try { localStorage.setItem('chaos-epoch', '3'); sessionStorage.setItem('rolled', '1'); sessionStorage.setItem('cena', '1'); sessionStorage.setItem('cookie', '1'); if (v !== null) localStorage.setItem('chaos-remix', v) } catch { /* ignore */ } }, remixValue)
   const p = await ctx.newPage(); const errs = []
   p.on('pageerror', (e) => errs.push(e.message))
   await p.goto(url + '?e2e=1', { waitUntil: 'networkidle' })

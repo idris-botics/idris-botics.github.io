@@ -21,7 +21,7 @@ import Ending from './Ending'
 import { hintTier, isHelped } from './hintsStore'
 import { earnedHere, foundIds, recordAchievement, resetProgress, subscribeProgress } from './achievementsStore'
 import { X, Lock } from 'lucide-react'
-import { angerBeep, fall, impact, isMuted, onMuteChange, setVoiceMood, sfx, startConstruction, talk } from './sfx'
+import { angerBeep, fall, impact, isMuted, onMuteChange, setVoiceMood, sfx, startConstruction, stopTalking, talk } from './sfx'
 import { resumeCaffeine, useCaffeine } from './caffeine'
 import cafLines from '../content/jokes/caffeine.json'
 import MuteButton from './MuteButton'
@@ -51,6 +51,7 @@ import { wordCounts } from './words'
 import { followRobot } from './bubbleFollow'
 import { issueWish, loadWish, subscribeWish, wishPending } from './wish/voucher'
 import { WISH_TEXT } from './wish/text'
+import { hasPlayingVideo } from './videoPlayback'
 
 const on = (g: GagId) => chaosConfig.gags[g]
 /** Anything that covers the pet robot: a line meant to be seen waits until all of these have gone. */
@@ -158,13 +159,13 @@ export default function Chaos() {
   const [cookie, setCookie] = useState(false)
   type Crumb = { id: number; x: number; y: number; s: number; r: number; d: number; dl: number }
   const [storm, setStorm] = useState<Crumb[] | null>(null) // clicking Eat it fills the screen with cookies
-  // The feast (the pile, the chomping, the stuffed pet robot) runs on its own once it has started: closing the banner or pressing "Eat it" does not stop it.
+  // The banner waits for a deliberate "Eat it" click before the robot starts its feast.
   const [feast, setFeast] = useState(false)
   const feastRef = useRef(false)
   useEffect(() => { feastRef.current = feast }, [feast])
   const feastTimers = useRef<number[]>([])
   useEffect(() => () => feastTimers.current.forEach(clearTimeout), [])
-  const startCookie = useCallback(() => { setBites(0); setCookie(true); if (!reduced()) setFeast(true) }, [])
+  const startCookie = useCallback(() => { setBites(0); setCookie(true) }, [])
   const [bites, setBites] = useState(0) // 0 to 10: a pile of ten cookies next to the pet robot is eaten one chomp at a time; the banner cookie gets a bite every second chomp
   const [finale, setFinale] = useState(false)
   const [roll, setRoll] = useState(false)
@@ -290,6 +291,7 @@ export default function Chaos() {
   const tauntN = useRef(0)
   const tauntTimer = useRef(0)
   const sayTaunt = useCallback((x: number, y: number) => {
+    if (hasPlayingVideo()) return
     const n = ++tauntN.current
     const t = TAUNTS[(n * 5 + Math.floor(Math.random() * 3)) % TAUNTS.length]
     setTaunt({ id: n, text: t[langRef.current], x, y }) // silent: the video has its own audio
@@ -326,13 +328,36 @@ export default function Chaos() {
   const showNextRef = useRef(showNext)
   useEffect(() => { showNextRef.current = showNext })
   const sayText = useCallback((text: string, ms = 8000) => {
-    if (quietRef.current) return false
+    if (quietRef.current || hasPlayingVideo()) return false
     lastSay.current = { text, at: performance.now(), replayed: false }
     if (speaking.current) { speechQ.current = [...speechQ.current.filter((q) => q.text !== text), { text, ms }].slice(-2); return true }
     speechQ.current = [{ text, ms }]
     showNext()
     return true
   }, [showNext])
+  useEffect(() => {
+    const update = () => {
+      if (!hasPlayingVideo()) return
+      speechQ.current = []
+      speaking.current = false
+      lastSay.current = null
+      clearTimeout(toastTimer.current)
+      setToast(null)
+      setBubble(null)
+      setTaunt(null)
+      stopTalking()
+    }
+    const events = ['play', 'pause', 'ended', 'emptied']
+    events.forEach((name) => document.addEventListener(name, update, true))
+    update()
+    return () => events.forEach((name) => document.removeEventListener(name, update, true))
+  }, [])
+  useEffect(() => {
+    if (!(import.meta.env.DEV || import.meta.env.MODE === 'e2e') || !new URLSearchParams(location.search).has('e2e')) return
+    const w = window as unknown as { __comment?: (text: string) => boolean }
+    w.__comment = sayText
+    return () => { delete w.__comment }
+  }, [sayText])
   const say = useCallback((slot: string, ms = 8000) => {
     const text = caption(slot, langRef.current)
     return text ? sayText(text, ms) : false
@@ -425,7 +450,7 @@ export default function Chaos() {
       if (dy / Math.max(1, dt) > 2.5 && now - lastSwish > 1500) { lastSwish = now; sfx('swish') }
       // a comment is not waved away by scrolling; if one was missed, scrolling back up plays it once more
       const ls = lastSay.current
-      if (ls && !ls.replayed && scrollY < lastScrollY - 200 && performance.now() - ls.at > 1500 && performance.now() - ls.at < 90000) {
+      if (!hasPlayingVideo() && ls && !ls.replayed && scrollY < lastScrollY - 200 && performance.now() - ls.at > 1500 && performance.now() - ls.at < 90000) {
         ls.replayed = true
         setToast('\u21BA ' + ls.text)
         clearTimeout(toastTimer.current)
@@ -470,7 +495,7 @@ export default function Chaos() {
     let n = 0, last = 0
     const c = (e: MouseEvent) => {
       const el = e.target as HTMLElement
-      if (el.closest('button, a, input, select, textarea, label, [role="tab"]') || quietRef.current) return
+      if (el.closest('button, a, input, select, textarea, label, [role="tab"]') || quietRef.current || hasPlayingVideo()) return
       const now = performance.now()
       if (now - last < 450) return
       last = now
@@ -1272,7 +1297,7 @@ export default function Chaos() {
     : flash ?? (nap ? 'sleepy' : anger > 4 ? 'annoyed' : idlePose)
 
   const poke = () => {
-    if (!on('scoutClicks')) return
+    if (!on('scoutClicks') || hasPlayingVideo()) return
     clicks.current++
     const n = clicks.current
     clearTimeout(calmDown.current)
@@ -1436,7 +1461,7 @@ export default function Chaos() {
           <div className="rick-box">
             <LoopVideo className="rick-video" name="rick-90" label={lang === 'en' ? 'Never Gonna Give You Up' : '定番の一曲'} />
           </div>
-          {rickBig && <div className="rick-crew" aria-hidden="true">{[0, 1].map((i) => <span key={i} className="rick-dancer"><Scout size={100} pose="dance" /></span>)}</div>}
+          <div className="rick-crew" aria-hidden="true">{[0, 1].map((i) => <span key={i} className="rick-dancer"><Scout size={100} pose="dance" /></span>)}</div>
         </div>
       )}
       {on('moon') && !pile && !restoring && moonCount < 3 && (
@@ -1515,7 +1540,7 @@ export default function Chaos() {
       {cookie && !pile && !restoring && (
         <div className="cookie" role="dialog" aria-label="cookies">
           <span>{caption('g14', lang) ?? ''} <span className={`cookie-pic bites-${Math.min(5, Math.floor(bites / 2))}`} aria-hidden="true">🍪</span></span>
-          <button className="btn" onClick={() => { closeCookie(); cookieStorm() }}>
+          <button className="btn" onClick={() => { closeCookie(); if (!reduced()) setFeast(true); cookieStorm() }}>
             {lang === 'en' ? 'Eat it' : '食べる'}
           </button>
         </div>

@@ -1,10 +1,9 @@
-// What is still being worked on is hidden from visitors. Today that is everything to do with the sudo console (chaos/sudo): while it is
-// hidden the site behaves as it did before it existed. The owner gets in with a private link, once per device (#lab=<key>, and #lab=off
-// to leave). The key is not in this repository, only its SHA-256, so reading the code does not give it away. This keeps visitors out; it
-// is not a vault, since the code for the hidden features is on the site all the same.
+// Sudo visibility is controlled here. When hidden, the owner can still get in with a private link, remembered per device (#lab=<key>,
+// and #lab=off to leave). The key is not in this repository, only its SHA-256. This is a visibility switch, not a vault: hidden code
+// is still part of the site's files.
 //
 // TO SHOW SUDO TO EVERYBODY: set SUDO_FOR_EVERYONE to true.
-export const SUDO_FOR_EVERYONE = false
+export const SUDO_FOR_EVERYONE = true
 
 const KEY_SHA256 = 'da79eca480a96292be75d29ccd2352f0c3f68342bb489c75a73030519bff8b82'
 export const LAB_STORE = 'site-lab'

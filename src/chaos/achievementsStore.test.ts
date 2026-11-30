@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { COOKIE_NAME, PROGRESS_KEY, SCHEMA, foundEntry, foundIds, mergeFound, migrate, recordAchievement, reloadProgress, resetProgress, subscribeProgress, earnedHere, forgetPace, hydrateProgress, onAchievementEarned, progressWritesDone, savedPace, storePace } from './achievementsStore'
 import { ACH_TOTAL, SECRETS } from './secretsRegistry'
+import { EPOCH } from './epoch'
 
 const mem = () => {
   const m = new Map<string, string>()
@@ -20,7 +21,15 @@ const jar = () => {
 const g = globalThis as unknown as { sessionStorage: ReturnType<typeof mem>; localStorage: ReturnType<typeof mem>; document: ReturnType<typeof jar> }
 const OLD = ['moon', 'roll', 'letters', 'sim', 'finale', 'rick', 'moonup', 'crash', 'moon3', 'evicted']
 
-beforeEach(() => { g.sessionStorage = mem(); g.localStorage = mem(); g.document = jar(); reloadProgress(); resetProgress(); g.localStorage = mem(); g.document = jar() })
+beforeEach(() => {
+  g.sessionStorage = mem()
+  g.localStorage = mem()
+  g.document = jar()
+  reloadProgress()
+  resetProgress()
+  g.localStorage = mem()
+  g.document = jar()
+})
 
 describe('migrate (old formats become the current one)', () => {
   it('reads an old-format state: a bare list of ids, and the old { v, list, keep } hand-over', () => {
@@ -41,7 +50,7 @@ describe('migrate (old formats become the current one)', () => {
   it('a registry with a new id: old progress stays, the new one is simply not found yet, and the count is x / N', () => {
     // a save made when only the first 10 secrets existed
     const first10 = SECRETS.slice(0, 10).map((s) => s.ach)
-    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: 1, updated: 1, found: Object.fromEntries(first10.map((a, i) => [a, { found: true, at: i, help: 0 }])) }))
+    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ epoch: EPOCH, schema: 1, updated: 1, found: Object.fromEntries(first10.map((a, i) => [a, { found: true, at: i, help: 0 }])) }))
     reloadProgress()
     expect(foundIds()).toEqual(first10)
     expect(foundIds().length).toBeLessThanOrEqual(ACH_TOTAL)
@@ -75,14 +84,13 @@ describe('progress store', () => {
     expect(foundEntry('moon')!.at).toBeGreaterThan(0)
   })
 
-  it('moves an old build\'s saved state into the new format instead of throwing it away (the old reset bug)', () => {
+  it('removes the lists an older build left: they are from before this epoch', () => {
     g.sessionStorage.setItem('achievements-state', JSON.stringify({ v: 1, list: OLD, keep: false }))
     g.localStorage.setItem('achievements', JSON.stringify(['cv']))
     reloadProgress()
-    expect(foundIds().sort()).toEqual([...OLD, 'cv'].sort())
-    expect(g.localStorage.getItem('achievements')).toBeNull() // folded in, then removed
+    expect(foundIds()).toEqual([])
+    expect(g.localStorage.getItem('achievements')).toBeNull()
     expect(g.sessionStorage.getItem('achievements-state')).toBeNull()
-    expect(JSON.parse(g.localStorage.getItem(PROGRESS_KEY)!).schema).toBe(SCHEMA)
   })
 
   it('ignores a broken stored value', () => {
@@ -97,6 +105,27 @@ describe('progress store', () => {
     expect(w).toContain(`${COOKIE_NAME}=moon.roll`)
     expect(w).toMatch(/Max-Age=31536000/); expect(w).toMatch(/SameSite=Lax/); expect(w).toMatch(/Secure/)
     expect(w).not.toMatch(/\d{10,}/) // no timestamps in it
+  })
+
+  it('starts everyone from zero: copies saved before this epoch are ignored and cleared, but a voucher stays', () => {
+    g.document.cookie = 'chaos_progress=survived-crawl.moon.~rs_htj9i'
+    g.document.cookie = 'chaos_progress_2=survived-crawl.moon'
+    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: 1, updated: 9, found: { moon: { found: true, at: 1, help: 0 } }, pace: { b: 42.5, at: 1, d: '2026-11-20', s: [], w: 0 } }))
+    for (const k of ['chaos-sudo', 'chaos-remix', 'chaos-remix-runs', 'chaos-wish']) g.localStorage.setItem(k, '1')
+    reloadProgress()
+    expect(foundIds()).toEqual([])
+    expect(savedPace()).toBeUndefined()
+    expect(g.document.cookie).toBe('')
+    expect(g.localStorage.getItem(PROGRESS_KEY)).toBeNull()
+    expect(['chaos-sudo', 'chaos-remix', 'chaos-remix-runs'].map((k) => g.localStorage.getItem(k))).toEqual([null, null, null])
+    expect(g.localStorage.getItem('chaos-wish')).toBe('1')
+  })
+
+  it('clears the console and Remix state only once', () => {
+    reloadProgress()
+    g.localStorage.setItem('chaos-remix', '1')
+    reloadProgress()
+    expect(g.localStorage.getItem('chaos-remix')).toBe('1')
   })
 
   it('falls back to the cookie when localStorage was cleared', () => {
@@ -176,7 +205,7 @@ describe('the usage ledger travels with the progress record', () => {
   afterEach(() => { delete (globalThis as unknown as { indexedDB?: unknown }).indexedDB })
 
   it('is added to an existing record without resetting anything', () => {
-    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ schema: 1, updated: 7, found: { moon: { found: true, at: 1, help: 2 } } }))
+    g.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ epoch: EPOCH, schema: 1, updated: 7, found: { moon: { found: true, at: 1, help: 2 } } }))
     reloadProgress()
     expect(savedPace()).toBeUndefined()
     storePace(pace(70))
@@ -188,7 +217,7 @@ describe('the usage ledger travels with the progress record', () => {
     expect(g.localStorage.getItem(PROGRESS_KEY)).not.toContain('token')
   })
 
-  it('is in all three places, and comes back from any one of them', async () => {
+  it('keeps pace in localStorage and IndexedDB, never in the cookie', async () => {
     const f = idb()
     recordAchievement('moon')
     storePace(pace(42.5))
@@ -196,11 +225,12 @@ describe('the usage ledger travels with the progress record', () => {
     expect(JSON.parse(g.localStorage.getItem(PROGRESS_KEY)!).pace.b).toBe(42.5)
     expect((f.data.get('progress') as { pace: { b: number } }).pace.b).toBe(42.5)
     expect(g.document.cookie).toContain('moon')
-    // only the cookie left: the balance and the ids
+    expect(g.document.cookie).not.toMatch(/~[0-9a-z]+_[0-9a-z]+/)
+    // only the cookie left: achievements survive, the balance restarts
     g.localStorage = mem()
     ;(globalThis as unknown as { indexedDB?: unknown }).indexedDB = undefined
     reloadProgress()
-    expect(savedPace()).toMatchObject({ b: 42.5, at: pace(0).at })
+    expect(savedPace()).toBeUndefined()
     expect(foundIds()).toEqual(['moon'])
     // localStorage cleared, IndexedDB kept: the whole ledger, which wins over the cookie's bare balance
     ;(globalThis as unknown as { indexedDB: unknown }).indexedDB = f.indexedDB
@@ -239,6 +269,34 @@ describe('the usage ledger travels with the progress record', () => {
     recordAchievement('moon'); mergeFound(['roll'])
     off()
     expect(got).toEqual(['moon'])
+  })
+})
+
+describe('the reset judges each saved copy on its own', () => {
+  const idb = () => { const f = fakeIdb(); (globalThis as unknown as { indexedDB: unknown }).indexedDB = f.indexedDB; return f }
+  afterEach(() => { delete (globalThis as unknown as { indexedDB?: unknown }).indexedDB })
+
+  it('losing all of localStorage costs nothing: IndexedDB and the cookie are not touched', async () => {
+    const f = idb()
+    recordAchievement('moon', 3); recordAchievement('cat')
+    await progressWritesDone()
+    g.localStorage = mem()
+    reloadProgress()
+    await hydrateProgress()
+    await progressWritesDone()
+    expect(foundIds()).toEqual(['moon', 'cat'])
+    expect(foundEntry('moon')!.help, 'the full record came back, not only the ids').toBe(3)
+    expect(g.document.cookie).toContain('moon.cat')
+    expect(Object.keys((f.data.get('progress') as { found: object }).found)).toEqual(['moon', 'cat'])
+  })
+
+  it('an IndexedDB copy from before this epoch does not bring anything back', async () => {
+    const f = idb()
+    f.data.set('progress', { schema: 1, updated: Date.now() + 100000, found: { moon: { found: true, at: 1, help: 0 } }, pace: { b: 5, at: 1, d: '2026-11-20', s: [], w: 0 } })
+    reloadProgress()
+    await hydrateProgress()
+    expect(foundIds()).toEqual([])
+    expect(savedPace()).toBeUndefined()
   })
 })
 

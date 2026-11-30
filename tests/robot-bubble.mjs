@@ -79,6 +79,7 @@ const judge = (name, s, { far }) => {
 {
   const { ctx, p } = await open()
   await sayWord(p, 'cookie')
+  await p.locator('.cookie .btn').click()
   await p.waitForFunction(() => !!document.querySelector('.scout-dock.eating'), null, { timeout: 10000 })
   await say(p, 'Mmm. Do not mind me.')
   await p.waitForTimeout(1600)

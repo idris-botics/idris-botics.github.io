@@ -604,8 +604,8 @@ export const strip: { media: Media; more?: Media[]; caption: L; link?: { href: s
 
 // Update `asOf` whenever these numbers are re-checked in the apps (guide §24.10).
 export const habits = {
-  asOf: '2026-11-18',
-  duolingoDays: 1252,
+  asOf: '2026-11-29',
+  duolingoDays: 1264,
   leetcode: { solved: 587, activeDays: 276, maxStreak: 74 },
 }
 

@@ -2,12 +2,14 @@
 import { enterChaos } from './enter-chaos.mjs'
 import { chromium } from '@playwright/test'
 const url = process.argv[2] ?? 'http://localhost:5173/'
-const b = await chromium.launch({ executablePath: process.env.CHROME || undefined })
+const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
 const errs = []
 p.on('pageerror', (e) => errs.push(e.message))
 await p.addInitScript(() => { const r = Math.random; void r; Math.random = () => 0.01 }) // every draw is low, so the roll happens
-await p.goto(url, { waitUntil: 'networkidle' })
+const testUrl = new URL(url)
+testUrl.searchParams.set('e2e', '1')
+await p.goto(testUrl.href, { waitUntil: 'networkidle' })
 let fails = 0
 const check = (name, ok) => { if (!ok) fails++; console.log(ok ? 'ok  ' : 'FAIL', name) }
 
@@ -25,6 +27,17 @@ const shook = await p.locator('html.shake').count()
 check('page shakes', shook === 1)
 await p.waitForSelector('.rick', { timeout: 6000 }).catch(() => {})
 check('rick overlay appears', (await p.locator('.rick').count()) === 1)
+check('two dancing robots flank the Rickroll video', (await p.locator('.rick-dancer').count()) === 2 && await p.evaluate(() => {
+  const box = document.querySelector('.rick-box')?.getBoundingClientRect()
+  const dancers = [...document.querySelectorAll('.rick-dancer')].map((el) => el.getBoundingClientRect())
+  return !!box && dancers.length === 2 && dancers[0].right < box.left && dancers[1].left > box.right
+}))
+await p.waitForFunction(() => {
+  const video = document.querySelector('.rick-video')
+  return video instanceof HTMLVideoElement && !video.paused && !video.ended
+}, null, { timeout: 5000 }).catch(() => {})
+check('a comment is rejected while the Rickroll video plays', await p.evaluate(() => window.__comment?.('This should not appear')) === false)
+check('no comment toast appears over the video', (await p.locator('.toast').count()) === 0)
 check('rail present', (await p.locator('.rail-rocket').count()) === 1)
 await p.screenshot({ path: 'tests/out/rick.png' })
 await p.keyboard.press('Escape'); await p.waitForTimeout(300)

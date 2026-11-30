@@ -23,7 +23,7 @@ const TEASE = '??? a prize for the thorough.'
 // While sudo is hidden (src/lab.ts) a computer offers what a phone does. The site under test says which it is by its own counter.
 const SUDO = await (async () => {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } })
-  await ctx.addInitScript(() => { for (const k of ['rolled', 'cena', 'cookie', 'bugs']) sessionStorage.setItem(k, '1'); localStorage.setItem('chaos-progress', JSON.stringify({ schema: 1, updated: 1, found: { moon: { found: true, at: 1, help: 0 } } })) })
+  await ctx.addInitScript(() => { for (const k of ['rolled', 'cena', 'cookie', 'bugs']) sessionStorage.setItem(k, '1'); localStorage.setItem('chaos-progress', JSON.stringify({ epoch: 3, schema: 1, updated: 1, found: { moon: { found: true, at: 1, help: 0 } } })) })
   if (live) await ctx.route(/hero-reel[^/]*\.(mp4|webm)/, (r) => r.abort())
   const p = await ctx.newPage()
   await p.goto(base, { waitUntil: 'load', timeout: 90000 })
@@ -48,7 +48,7 @@ async function open({ found = [], help = {}, voucher = null, lang = 'en', device
       if (sessionStorage.getItem('seeded')) return
       sessionStorage.setItem('seeded', '1')
       const t = Date.now() - 100000
-      localStorage.setItem('chaos-progress', JSON.stringify({ schema: 1, updated: t, found: Object.fromEntries(found.map((a, i) => [a, { found: true, at: t + i, help: help[a] ?? 0 }])) }))
+      localStorage.setItem('chaos-progress', JSON.stringify({ epoch: 3, schema: 1, updated: t, found: Object.fromEntries(found.map((a, i) => [a, { found: true, at: t + i, help: help[a] ?? 0 }])) }))
       if (voucher) localStorage.setItem('chaos-wish', JSON.stringify(voucher))
       localStorage.setItem('lang', lang)
     } catch { /* ignore */ }
@@ -406,6 +406,8 @@ await section('phone-words', async () => {
       await p.locator('.cmdbox input').fill(word)
       await press(ctx, p, p.locator('.cmdbox button[type="submit"]'))
     }
+    // the cookie banner waits for a deliberate "Eat it" before the feast that earns it
+    if (word === 'cookie') await press(ctx, p, p.locator('.cookie .btn'))
     const got = await p.waitForFunction((a) => !!JSON.parse(localStorage.getItem('chaos-progress') ?? '{"found":{}}').found[a], ach, { timeout: 20000 }).then(() => true, () => false)
     check(got, `phone: "${word}" can be run by touch and is earned`)
     check(!(await p.evaluate(() => document.documentElement.classList.contains('corner-open'))), `phone: the menu gets out of the way after "${word}"`)

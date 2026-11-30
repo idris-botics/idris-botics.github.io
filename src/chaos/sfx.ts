@@ -88,7 +88,7 @@ function env(g: GainNode, t: number, peak: number, dur: number, attack = 0.012) 
 }
 
 let jitter = 0.05 // pitch variation, so a sound used again and again never repeats exactly
-function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, dur: number, peak = 1, delay = 0, pan: Pan = 0, attack = 0.012) {
+function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, dur: number, peak = 1, delay = 0, pan: Pan = 0, attack = 0.012): OscillatorNode {
   const v = 1 + (Math.random() - 0.5) * 2 * jitter
   f0 *= v; f1 *= v
   const t = c.currentTime + delay
@@ -99,6 +99,7 @@ function tone(c: AudioContext, type: OscillatorType, f0: number, f1: number, dur
   env(g, t, peak, dur, attack)
   o.connect(g); route(c, g, t, dur, pan)
   o.start(t); o.stop(t + dur + 0.02)
+  return o
 }
 
 // one shared second and a half of white noise (a new buffer for every hiss was a lot of garbage)
@@ -440,8 +441,16 @@ export function impact(level: number, wall: boolean) {
 export type VoiceMood = 'normal' | 'caffeinated' | 'crashed'
 let mood: VoiceMood = 'normal'
 export const setVoiceMood = (m: VoiceMood) => { mood = m }
+const talking = new Set<OscillatorNode>()
+export function stopTalking() {
+  for (const voice of talking) {
+    try { voice.stop() } catch { /* the note may have ended already */ }
+  }
+  talking.clear()
+}
 /** Bleep-bloop talking: one short blip per word, spread over the time the bubble stays up. Only plays when sound is on. */
 export function talk(text: string, wordMs = 280) {
+  stopTalking()
   const c = ac()
   if (!c) return
   const words = text.split(/\s+/).filter(Boolean).slice(0, 36)
@@ -450,8 +459,13 @@ export function talk(text: string, wordMs = 280) {
   words.forEach((w, i) => {
     const f = base * (1 + ((w.length * 37 + i * 11) % 9) / 14)
     const to = f * (i % 2 ? 1.25 : 0.82)
-    tone(c, 'triangle', f, to, 0.08, 0.32, i * gap, 0, 0.006) // the round voice
-    tone(c, 'square', f * 2, to * 2, 0.05, 0.05, i * gap, 0, 0.004) // a thin buzz on top, so it sounds like a robot
+    for (const voice of [
+      tone(c, 'triangle', f, to, 0.08, 0.32, i * gap, 0, 0.006), // the round voice
+      tone(c, 'square', f * 2, to * 2, 0.05, 0.05, i * gap, 0, 0.004), // a thin buzz on top, so it sounds like a robot
+    ]) {
+      talking.add(voice)
+      voice.addEventListener('ended', () => talking.delete(voice), { once: true })
+    }
   })
 }
 

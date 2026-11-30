@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { X, Play, Volume2, VolumeX } from 'lucide-react'
 import { isMuted, onMuteChange, setMuted } from './sfx'
 import { Countdown } from './Countdown'
+import { hasPlayingVideo } from './videoPlayback'
 import { escapeNow } from './escapeClock'
 import { unloadWhenGone } from './unload'
 import { isAway, onPresence } from './presence'
@@ -61,7 +62,7 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
     const b = box.current?.getBoundingClientRect()
     if (!b) return
     dodges.current++
-    if (taunts?.length && dodges.current % 2 === 1) { setSay(taunts[Math.floor(dodges.current / 2) % taunts.length][lang]); clearTimeout(sayTimer.current); sayTimer.current = window.setTimeout(() => setSay(null), 1500) }
+    if (taunts?.length && !hasPlayingVideo() && dodges.current % 2 === 1) { setSay(taunts[Math.floor(dodges.current / 2) % taunts.length][lang]); clearTimeout(sayTimer.current); sayTimer.current = window.setTimeout(() => setSay(null), 1500) }
     const w = 44, pad = 8
     setPos({ x: pad + Math.random() * (b.width - w - pad * 2), y: pad + Math.random() * (b.height - w - pad * 2) })
   }
@@ -77,7 +78,7 @@ export default function Clip({ name, webm, label, lang, runaway = 0, onClose, ta
         <video
           ref={v} className="clip-video" loop muted={muted} playsInline preload="auto" aria-label={label}
           poster={`${base}media/img/${name}-poster.webp`}
-          onPlay={() => setNeedTap(false)}
+          onPlay={() => { clearTimeout(sayTimer.current); setSay(null); setNeedTap(false) }}
           onPause={(e) => { if (!document.hidden && !isAway()) e.currentTarget.play().catch(() => setNeedTap(true)) }}
           onClick={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()} disablePictureInPicture
           onTimeUpdate={(e) => { reached.current = Math.max(reached.current, e.currentTarget.currentTime) }}
